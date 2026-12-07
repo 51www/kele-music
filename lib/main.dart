@@ -5,12 +5,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/app.dart';
+import 'core/constants.dart';
 import 'core/download_registry.dart';
+import 'core/launch_action.dart';
 import 'core/local_store.dart';
 import 'core/notification_permission.dart';
 import 'data/api_client.dart';
 import 'data/app_config.dart';
 import 'data/auth_repository.dart';
+import 'data/auto_play_on_launch.dart';
 import 'data/player_repository.dart';
 import 'providers.dart';
 
@@ -116,6 +119,74 @@ Future<void> _bootstrap() async {
     container: container,
     child: const MyApp(),
   ));
+  // 冷启动自动播放（设置 → 播放开关 / 桌面快捷方式）：放到首帧之后再决定，
+  // 一是 AppShell 已订阅提示通道、失败提示不会丢，二是给队列恢复留出准备
+  // 时间，避免与 restoreQueue 的音源装载抢跑。
+  unawaited(Future<void>.delayed(const Duration(milliseconds: 600))
+      .then((_) => _autoPlayAfterLaunch(container, api, auth)));
+}
+
+/// 冷启动自动播放入口：快捷方式优先，其次看设置开关。
+///
+/// 口径：断点在有效期内 → 续播；否则播今日推荐（未登录/失败降级公开歌单）。
+/// 快捷方式（「播放今日推荐」）是用户显式点击，绕开开关且强制播推荐。
+Future<void> _autoPlayAfterLaunch(
+  ProviderContainer container,
+  NcmApi api,
+  AuthRepository auth,
+) async {
+  // App 已在运行时再次点击快捷方式（onNewIntent）。
+  LaunchAction.listen((action) {
+    if (action == LaunchAction.playDaily) {
+      unawaited(_playRecommendNow(container, api, auth));
+    }
+  });
+  final action = await LaunchAction.consume();
+  if (action == LaunchAction.playDaily) {
+    await _playRecommendNow(container, api, auth);
+    return;
+  }
+  if (!container.read(playbackSettingsProvider).autoPlayOnLaunch) return;
+  final result = await autoPlayOnLaunch(
+    handler: container.read(audioHandlerProvider),
+    api: api,
+    authenticated: auth.isLoggedIn,
+    enabled: true,
+    resumeAvailable: hasResumableQueueSnapshot(kAutoPlayResumeWindow),
+  );
+  _handleAutoPlayResult(container, result);
+}
+
+/// 快捷方式动作：无视开关，直接起播今日推荐。
+Future<void> _playRecommendNow(
+  ProviderContainer container,
+  NcmApi api,
+  AuthRepository auth,
+) async {
+  final result = await autoPlayOnLaunch(
+    handler: container.read(audioHandlerProvider),
+    api: api,
+    authenticated: auth.isLoggedIn,
+    enabled: true,
+    resumeAvailable: false,
+    forceRecommend: true,
+  );
+  _handleAutoPlayResult(container, result);
+}
+
+/// 自动播放收尾：起播今日推荐则亮出 5 秒「停止」轻条；失败给一条轻提示。
+void _handleAutoPlayResult(
+  ProviderContainer container,
+  LaunchAutoPlayResult result,
+) {
+  if (result == LaunchAutoPlayResult.recommend) {
+    container.read(launchAutoPlayBarProvider.notifier).state = true;
+    Timer(const Duration(seconds: 5), () {
+      container.read(launchAutoPlayBarProvider.notifier).state = false;
+    });
+  } else if (result == LaunchAutoPlayResult.failed) {
+    container.read(audioHandlerProvider).notifyUser('今日推荐暂时拉不到，请检查网络或稍后重试');
+  }
 }
 
 void main() {

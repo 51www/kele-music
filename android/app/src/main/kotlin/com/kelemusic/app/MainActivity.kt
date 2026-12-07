@@ -34,6 +34,12 @@ class MainActivity : AudioServiceActivity() {
     private val notificationChannel = "kele_music/notifications"
     // 本地歌单「扫描文件夹导入」：SAF 目录授权 + 递归扫描 + 复制进应用内。
     private val localAudioChannel = "kele_music/local_audio"
+    // 外部启动动作（桌面快捷方式「播放今日推荐」）：intent 带
+    // kele://play/daily，Dart 启动后经 consumeLaunchAction 取一次（读到即
+    // 清空），运行期再次点击走 onLaunchAction 推送。
+    private val launchChannelName = "kele_music/launch"
+    private var launchActionChannel: MethodChannel? = null
+    private var pendingLaunchAction: String? = null
     private val notificationRequestCode = 1002
     private val folderRequestCode = 1003
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -123,6 +129,22 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // 外部启动动作（桌面快捷方式「播放今日推荐」）：冷启动时从 intent
+        // 里取一次，交给 Dart 决定是否起播今日推荐；读到即清空，避免重复触发。
+        pendingLaunchAction = parseLaunchAction(intent) ?: pendingLaunchAction
+        launchActionChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, launchChannelName)
+        launchActionChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "consumeLaunchAction" -> {
+                    val action = pendingLaunchAction
+                    pendingLaunchAction = null
+                    result.success(action)
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         // 本地歌单目录导入：目录选择走 SAF（ACTION_OPEN_DOCUMENT_TREE），
         // 递归扫描与复制在后台线程执行，进度经同一通道回传，可随时取消。
@@ -376,6 +398,26 @@ class MainActivity : AudioServiceActivity() {
         val relativePath: String,
         val size: Long,
     )
+
+    /** App 已在运行（singleTop）时再次点快捷方式：直接推给 Dart。 */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val action = parseLaunchAction(intent) ?: return
+        val channel = launchActionChannel
+        if (channel == null) {
+            pendingLaunchAction = action
+        } else {
+            channel.invokeMethod("onLaunchAction", action)
+        }
+    }
+
+    /** 解析 kele://play/daily → "play_daily"；其它链接返回 null。 */
+    private fun parseLaunchAction(intent: Intent?): String? {
+        val uri = intent?.data ?: return null
+        if (uri.scheme != "kele" || uri.host != "play") return null
+        return if (uri.path == "/daily") "play_daily" else null
+    }
 
     /** Android 13+ 才有运行时通知权限；低版本恒为已授权。 */
     private fun notificationsEnabled(): Boolean {

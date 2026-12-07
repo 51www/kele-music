@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 桌面长按图标的静态快捷方式文案（见 res/xml/shortcuts.xml）。 -->
+    <string name="shortcut_play_daily">播放今日推荐</string>
+    <string name="shortcut_play_daily_long">播放今日推荐歌单</string>
+</resources>

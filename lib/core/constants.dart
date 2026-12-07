@@ -30,6 +30,12 @@ const String kQueueSnapshotKey = 'ncm_queue_snapshot';
 // 「继续收听」判定容差：断点距曲目结尾不足该值即视为已播完，
 // 不再提示、不再恢复，也不再作为快照落盘。
 const int kResumeTailToleranceMs = 1000;
+// 冷启动自动播放（设置 → 播放）：开关持久化键。
+// 打开后每次冷启动都会出声：断点足够新则续播，否则播今日推荐。
+const String kAutoPlayOnLaunchKey = 'ncm_auto_play_on_launch';
+// 断点有效期：超过该时长的断点视为过期，冷启动改播今日推荐。
+// 取 6 小时——「刚听完切走再打开」仍续播，「隔了半天/第二天」则换新内容。
+const Duration kAutoPlayResumeWindow = Duration(hours: 6);
 // 收听统计（本地）：按天累计的 {秒数, 起播次数, 曲目 id}，周/月/累计口径读取时推导。
 const String kListenStatsKey = 'ncm_listen_stats';
 // 登录页设置面板保存的 API 地址覆盖（AppConfig.load 时作为最高优先级读回）。

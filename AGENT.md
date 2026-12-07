@@ -11,6 +11,7 @@
 - **自动隐藏**：成功提示约 `2.6s`、失败提示约 `3.6s` 后自动平滑消失，用户无需手动关闭。
 - **视觉样式（Apple Music 中性浮层）**：
   - 统一走 `buildAppSnackBar`：`AMGlass` 半透明中性底 + 背景模糊 + hairline + 极轻投影，主色文字（`style.textPrimary`）；手写 SnackBar 由 `app/app.dart` 的 Theme 兜底成半透明中性底。
+  - 兜底 `snackBarTheme` 必须同时显式覆盖 `contentTextStyle`：Material 3 默认用 `colorScheme.onInverseSurface`（为反色表面配色），只换底色会变成「浅色白字浅底 / 深色深字深底」，实测对比度仅 1.06 / 1.21。文字统一 `style.textPrimary`、13.5 / w600。
   - 成功：品牌红对勾图标；失败：红色警示图标，仅以图标颜色区分结果。
   - 文字 `fontSize: 13.5`、`fontWeight: w600`，统一经 `buildAppSnackBar`（core/widgets.dart）构建，勿手写 SnackBar 样式。
 - **文案**：简洁友好，包含关键实体名（如「歌名」+「歌单名」），例如

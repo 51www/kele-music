@@ -85,6 +85,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     final hasItem = item.hasValue && item.valueOrNull != null;
     final showPrompt = resume.prompt != null && !playing;
     final showBar = hasItem && !idle && !showPrompt;
+    // 冷启动自动播放今日推荐后的 5 秒「停止」轻条（顶部，不遮挡内容）。
+    final showLaunchBanner = ref.watch(launchAutoPlayBarProvider);
 
     // 桌面（宽窗）用左侧导航栏；窄屏（手机/小窗）用贴底标签栏。
     final width = MediaQuery.sizeOf(context).width;
@@ -155,6 +157,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                             intensity: intensity,
                             onAccount: () => context.go('/profile'),
                           ),
+                          if (showLaunchBanner) const _LaunchAutoPlayBar(),
                           Expanded(child: pageChild!),
                         ],
                       ),
@@ -176,7 +179,15 @@ class _AppShellState extends ConsumerState<AppShell> {
         return Scaffold(
           backgroundColor: style.bgTop,
           extendBody: true,
-          body: Container(color: style.bgTop, child: pageChild!),
+          body: Container(
+            color: style.bgTop,
+            child: Column(
+              children: [
+                if (showLaunchBanner) const _LaunchAutoPlayBar(),
+                Expanded(child: pageChild!),
+              ],
+            ),
+          ),
           bottomNavigationBar: SafeArea(
             top: false,
             child: Column(
@@ -562,6 +573,69 @@ class _SidebarItemState extends State<_SidebarItem> {
                       fontSize: 14,
                       fontWeight:
                           widget.selected ? FontWeight.w700 : FontWeight.w400)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 冷启动自动播放后的顶部轻条：「正在播放今日推荐 · 停止」。
+///
+/// 只在「无新鲜断点 → 自动起播今日推荐」时出现，5 秒后由 main 的定时器
+/// 自动收起；不遮挡内容、不弹窗。点「停止」= 暂停并保留当前队列，用户
+/// 之后仍可从播放条继续。
+class _LaunchAutoPlayBar extends ConsumerWidget {
+  const _LaunchAutoPlayBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final style = kStyles[ref.watch(styleIndexProvider)];
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
+        child: Container(
+          padding: const EdgeInsets.only(left: 12, right: 4),
+          decoration: BoxDecoration(
+            // 半透明 surface 叠 45% 黑：浅色/低透明度主题下也压得住背景。
+            color: Color.alphaBlend(style.surface, const Color(0x73000000)),
+            borderRadius: BorderRadius.circular(style.uiRadius),
+            border: Border.all(color: style.surfaceBorder),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.graphic_eq_rounded,
+                  size: 15, color: AMTokens.signal),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  '正在播放今日推荐',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: style.textPrimary,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600),
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  ref.read(launchAutoPlayBarProvider.notifier).state = false;
+                  unawaited(ref.read(audioHandlerProvider).pause());
+                },
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  foregroundColor: style.textPrimary,
+                  visualDensity: VisualDensity.compact,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('停止',
+                    style: TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w600)),
+              ),
             ],
           ),
         ),

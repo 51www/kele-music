@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  桌面长按图标的静态快捷方式：播放今日推荐。
+  显式指向 MainActivity 并带 kele://play/daily，MainActivity 解析后经
+  kele_music/launch 通道告诉 Dart（见 lib/core/launch_action.dart）。
+  该动作无视「打开应用时自动播放」开关，因为它是用户显式点击的意图。
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="play_daily"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/shortcut_play_daily"
+        android:shortcutLongLabel="@string/shortcut_play_daily_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="kele://play/daily"
+            android:targetPackage="com.kelemusic.app"
+            android:targetClass="com.kelemusic.app.MainActivity" />
+    </shortcut>
+</shortcuts>

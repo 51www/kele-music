@@ -98,6 +98,14 @@ class SettingsScreen extends ConsumerWidget {
                           current: settings.nowPlayingVisual,
                           onSelected: settingsNotifier.setNowPlayingVisual,
                         ),
+                        // 说明：打开后每次**冷启动**都会出声——断点在 6 小时内
+                        // 续播，否则播今日推荐。无法区分「点图标打开」与
+                        // 「小布打开」，故只能整类冷启动生效。
+                        _AutoPlayTile(
+                          style: style,
+                          value: settings.autoPlayOnLaunch,
+                          onChanged: settingsNotifier.setAutoPlayOnLaunch,
+                        ),
                       ],
                     ),
                   ),
@@ -1139,6 +1147,60 @@ class _VisualTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 打开应用时自动播放：冷启动自动出声（新鲜断点续播，否则播今日推荐）。
+/// 整行可点，右侧为开关；不立即触发播放，只影响下一次冷启动。
+class _AutoPlayTile extends StatelessWidget {
+  final AppStyle style;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const _AutoPlayTile({
+    required this.style,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const Divider(height: 1, indent: 14, endIndent: 14),
+        InkWell(
+          borderRadius: BorderRadius.circular(style.uiRadius),
+          onTap: () => onChanged(!value),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('打开应用时自动播放',
+                          style: TextStyle(
+                              color: style.textPrimary,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 2),
+                      Text(
+                        value
+                            ? '打开即出声：6 小时内的断点会续播，否则播今日推荐'
+                            : '关闭时不会自动出声',
+                        style: TextStyle(
+                            color: style.textSecondary, fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(value: value, onChanged: onChanged),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -1022,10 +1022,29 @@ class PlaybackSettings {
   final String playLevel;
   final String downloadLevel;
   final String nowPlayingVisual;
+
+  /// 冷启动自动播放（默认关）：打开后每次冷启动都会出声——断点在
+  /// [kAutoPlayResumeWindow] 内则续播，否则播今日推荐。
+  final bool autoPlayOnLaunch;
   const PlaybackSettings(
       {this.playLevel = 'standard',
       this.downloadLevel = 'standard',
-      this.nowPlayingVisual = kVisualVinylWave});
+      this.nowPlayingVisual = kVisualVinylWave,
+      this.autoPlayOnLaunch = false});
+
+  /// 单项更新：避免各 setter 手抄全部字段（漏抄会把开关悄悄重置）。
+  PlaybackSettings copyWith({
+    String? playLevel,
+    String? downloadLevel,
+    String? nowPlayingVisual,
+    bool? autoPlayOnLaunch,
+  }) =>
+      PlaybackSettings(
+        playLevel: playLevel ?? this.playLevel,
+        downloadLevel: downloadLevel ?? this.downloadLevel,
+        nowPlayingVisual: nowPlayingVisual ?? this.nowPlayingVisual,
+        autoPlayOnLaunch: autoPlayOnLaunch ?? this.autoPlayOnLaunch,
+      );
 }
 
 class PlaybackSettingsNotifier extends StateNotifier<PlaybackSettings> {
@@ -1047,6 +1066,7 @@ class PlaybackSettingsNotifier extends StateNotifier<PlaybackSettings> {
         // 脏值兜底：不在合法枚举内时回落默认黑胶动效。
         nowPlayingVisual:
             kNowPlayingVisuals.contains(visual) ? visual! : kVisualVinylWave,
+        autoPlayOnLaunch: sp.getBool(kAutoPlayOnLaunchKey) ?? false,
       );
     } catch (_) {
       // 读取失败保持默认。
@@ -1055,20 +1075,14 @@ class PlaybackSettingsNotifier extends StateNotifier<PlaybackSettings> {
 
   Future<void> setPlayLevel(String level) async {
     if (!kQualityLevels.contains(level) || level == state.playLevel) return;
-    state = PlaybackSettings(
-        playLevel: level,
-        downloadLevel: state.downloadLevel,
-        nowPlayingVisual: state.nowPlayingVisual);
+    state = state.copyWith(playLevel: level);
     final sp = LocalStore.instance;
     sp.setString(kPlayQualityKey, level);
   }
 
   Future<void> setDownloadLevel(String level) async {
     if (!kQualityLevels.contains(level) || level == state.downloadLevel) return;
-    state = PlaybackSettings(
-        playLevel: state.playLevel,
-        downloadLevel: level,
-        nowPlayingVisual: state.nowPlayingVisual);
+    state = state.copyWith(downloadLevel: level);
     final sp = LocalStore.instance;
     sp.setString(kDownloadQualityKey, level);
   }
@@ -1079,18 +1093,26 @@ class PlaybackSettingsNotifier extends StateNotifier<PlaybackSettings> {
         visual == state.nowPlayingVisual) {
       return;
     }
-    state = PlaybackSettings(
-        playLevel: state.playLevel,
-        downloadLevel: state.downloadLevel,
-        nowPlayingVisual: visual);
+    state = state.copyWith(nowPlayingVisual: visual);
     final sp = LocalStore.instance;
     sp.setString(kNowPlayingVisualKey, visual);
+  }
+
+  /// 打开应用时自动播放：只影响「下一次冷启动」，不立即触发播放。
+  Future<void> setAutoPlayOnLaunch(bool enabled) async {
+    if (enabled == state.autoPlayOnLaunch) return;
+    state = state.copyWith(autoPlayOnLaunch: enabled);
+    LocalStore.instance.setBool(kAutoPlayOnLaunchKey, enabled);
   }
 }
 
 final playbackSettingsProvider =
     StateNotifierProvider<PlaybackSettingsNotifier, PlaybackSettings>(
         (ref) => PlaybackSettingsNotifier());
+
+/// 冷启动自动播放后顶部的「正在播放今日推荐 · 停止」轻条可见性。
+/// 5 秒后由 main 的定时器自动关闭；用户点「停止」也立即关闭。
+final launchAutoPlayBarProvider = StateProvider<bool>((ref) => false);
 
 /// 播放模式（顺序/列表循环/单曲循环/随机），持久化并同步给 audio handler。
 class PlayModeNotifier extends StateNotifier<PlayMode> {
@@ -1425,7 +1447,8 @@ class ResumePromptController extends StateNotifier<ResumePromptState> {
 /// 读取断点快照中「仍未播完」的信息；无快照 / 数据损坏 / 已播完返回 null。
 /// [QueueSnapshotStore._restore] 与 [resumePromptProvider] 共用同一判定，
 /// 保证「提示出现」与「队列恢复」永远一致。
-({List<Song> songs, int index, Duration position})? _readPendingQueueSnapshot() {
+({List<Song> songs, int index, Duration position, DateTime? savedAt})?
+    _readPendingQueueSnapshot() {
   try {
     final raw = LocalStore.instance.getString(kQueueSnapshotKey);
     if (raw == null || raw.isEmpty) return null;
@@ -1441,14 +1464,30 @@ class ResumePromptController extends StateNotifier<ResumePromptState> {
     if (duration > 0 && positionMs >= duration - kResumeTailToleranceMs) {
       return null;
     }
+    final savedAtMs = (j['savedAtMs'] as num?)?.toInt();
     return (
       songs: songs,
       index: index,
       position: Duration(milliseconds: positionMs < 0 ? 0 : positionMs),
+      // 旧版本快照没有该字段：调用方按「过期」处理（宁可播新内容）。
+      savedAt: savedAtMs == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(savedAtMs),
     );
   } catch (_) {
     return null;
   }
+}
+
+/// 冷启动自动播放用：是否存在「未播完且保存时间不超过 [window]」的断点。
+///
+/// 与恢复逻辑共用同一份判定，避免出现「恢复了旧断点却不该自动出声」或
+/// 「该续播却被判成无断点」的错位。
+bool hasResumableQueueSnapshot(Duration window) {
+  final snap = _readPendingQueueSnapshot();
+  final savedAt = snap?.savedAt;
+  if (savedAt == null) return false;
+  return DateTime.now().difference(savedAt) <= window;
 }
 
 /// 「继续收听」提示状态：初始同步读一次快照，故 AppShell 首帧即可正确
@@ -1554,6 +1593,9 @@ class QueueSnapshotStore extends WidgetsBindingObserver {
           jsonEncode({
             'index': snap.index,
             'positionMs': positionMs,
+            // 冷启动自动播放据此判断「断点是否还新鲜」（见
+            // hasResumableQueueSnapshot）。旧快照无此字段按过期处理。
+            'savedAtMs': DateTime.now().millisecondsSinceEpoch,
             'songs': snap.songs.map((s) => s.toJson()).toList(),
           }));
     } catch (_) {

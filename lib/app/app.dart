@@ -65,6 +65,17 @@ ThemeData _amTheme(Brightness brightness) {
       // buildAppSnackBar 显式设 transparent，由 AMGlass 提供真模糊。
       backgroundColor: AMTokens.glassTint(brightness)
           .withValues(alpha: AMTokens.glassSheetAlpha),
+      // Material 3 默认 contentTextStyle 取 colorScheme.onInverseSurface
+      // （为「反色表面」设计的颜色）。这里把底色换成了中性 tint 却没换
+      // 文字色，浅色下白字浅底、深色下深字深底（实测对比度 1.06 / 1.21），
+      // 手写 SnackBar 的提示几乎不可读。必须显式跟随主题文字色。
+      contentTextStyle: TextStyle(
+        color: text,
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+      ),
+      actionTextColor: accent,
+      closeIconColor: text,
       elevation: 0,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(
