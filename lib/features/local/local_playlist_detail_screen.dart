@@ -440,8 +440,9 @@ class _LocalPlaylistDetailScreenState
                   )
                 else
                   SliverPadding(
-                    padding: EdgeInsets.symmetric(
-                        horizontal: sp.gutter, vertical: sp.inline),
+                    // 底部叠加贴底浮层高度：曲目列表要能滚到标签栏与播放条之上。
+                    padding: EdgeInsets.fromLTRB(sp.gutter, sp.inline,
+                        sp.gutter, sp.inline + sp.bottomInset),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
                         (c, i) => SongTile(

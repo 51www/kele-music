@@ -73,8 +73,9 @@ class HistoryScreen extends ConsumerWidget {
                           hint: '播放过的歌曲会自动出现在这里',
                         )
                       : ListView.builder(
-                          padding: EdgeInsets.fromLTRB(
-                              sp.gutter, 0, sp.gutter, sp.section),
+                          // 底部让出贴底浮层，最后一条记录能滚到标签栏之上。
+                          padding: EdgeInsets.fromLTRB(sp.gutter, 0, sp.gutter,
+                              sp.section + sp.bottomInset),
                           itemCount: songs.length,
                           itemBuilder: (c, i) {
                             final s = songs[i];

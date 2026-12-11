@@ -212,8 +212,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       AppStyle style, List<String> history, AsyncValue<List<String>> hots) {
     final sp = AppSpacing.of(context);
     return ListView(
-      // 顶部上边距由各板块自行承担（AppSection），这里只留底部呼吸。
-      padding: EdgeInsets.only(bottom: sp.section),
+      // 顶部上边距由各板块自行承担（AppSection），这里只留底部呼吸；
+      // 再叠加贴底浮层高度，热搜最后一条不会被标签栏 / 播放条盖住。
+      padding: EdgeInsets.only(bottom: sp.section + sp.bottomInset),
       children: [
         if (history.isNotEmpty)
           AppSection(

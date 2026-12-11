@@ -313,8 +313,24 @@ class AppSpacing {
   static const double micro = xs;
 
   /// 解析当前断点档的间距。
-  static AppSpacingMetrics of(BuildContext context) =>
-      AppSpacingMetrics.forWidth(MediaQuery.sizeOf(context).width);
+  ///
+  /// 同时带上 [MediaQuery.padding] 的底部值：`AppShell` 的 Scaffold 开了
+  /// `extendBody`，贴底标签栏 / 迷你播放条的整段高度会写进页面的 bottom
+  /// padding，滚动视图必须把它让出来，否则最后一行永远被浮层盖住。
+  static AppSpacingMetrics of(BuildContext context) {
+    final m = AppSpacingMetrics.forWidth(MediaQuery.sizeOf(context).width);
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    if (bottom <= 0) return m;
+    return AppSpacingMetrics(
+      breakpoint: m.breakpoint,
+      gutter: m.gutter,
+      section: m.section,
+      block: m.block,
+      inline: m.inline,
+      micro: m.micro,
+      bottomInset: bottom,
+    );
+  }
 }
 
 /// 断点档。
@@ -342,6 +358,11 @@ class AppSpacingMetrics {
   /// 元素内部微间距。
   final double micro;
 
+  /// 贴底浮层（标签栏 / 迷你播放条 / 系统手势条）让出的底部高度。
+  /// 由 [AppSpacing.of] 从 `MediaQuery.padding.bottom` 读入，静态档位恒为 0；
+  /// 只叠加在 [listPadding] / [scrollPadding] 的底部，其它度量不受影响。
+  final double bottomInset;
+
   const AppSpacingMetrics({
     required this.breakpoint,
     required this.gutter,
@@ -349,6 +370,7 @@ class AppSpacingMetrics {
     required this.block,
     required this.inline,
     required this.micro,
+    this.bottomInset = 0,
   });
 
   /// 紧凑档（手机竖屏）：全部基准值。
@@ -394,13 +416,15 @@ class AppSpacingMetrics {
   /// 页面左右留白（给 Column 这类非滚动内容用）。
   EdgeInsets get pagePadding => EdgeInsets.symmetric(horizontal: gutter);
 
-  /// 纵向滚动列表的首尾内边距：顶部 [block] 跟紧上一块，底部 [section] 留呼吸。
-  EdgeInsets get listPadding =>
-      EdgeInsets.fromLTRB(gutter, block, gutter, section);
+  /// 纵向滚动列表的首尾内边距：顶部 [block] 跟紧上一块，底部 [section] 留呼吸，
+  /// 再让出贴底浮层占用的 [bottomInset]。
+  EdgeInsets get listPadding => EdgeInsets.fromLTRB(
+      gutter, block, gutter, section + bottomInset);
 
   /// 同 [listPadding]，但左右留白已由页面级 [pagePadding] 承担（滚动视图嵌在
   /// 已留白的容器里）——避免左右被加两次。
-  EdgeInsets get scrollPadding => EdgeInsets.only(top: block, bottom: section);
+  EdgeInsets get scrollPadding =>
+      EdgeInsets.only(top: block, bottom: section + bottomInset);
 
   /// 板块自身的上边距。**由板块自己承担**，缺席时不残留空档。
   EdgeInsets get sectionPadding => EdgeInsets.only(top: section);
