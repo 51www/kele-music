@@ -304,7 +304,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
                             backgroundColor:
                                 Colors.black.withValues(alpha: 0.30)),
                         onPressed: () async {
-                          // 云端（/album/subscribe）或本机收藏：乐观更新，
+                          // 云端（/album/sub）或本机收藏：乐观更新，
                           // 失败回滚并提示。
                           final notifier =
                               ref.read(favoriteAlbumsProvider.notifier);

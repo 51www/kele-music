@@ -333,9 +333,12 @@ class NcmApi {
   }
 
   /// 收藏/取消收藏专辑（需登录）。t=1 收藏，t=2 取消。
+  /// 端点名为 /album/sub（不是 /playlist/subscribe 那种 /xxx/subscribe）：
+  /// 网关无 /album/subscribe 路由，POST 会返回 404 HTML，前端只会看到
+  /// 兜底文案「网络请求失败」。
   /// 与歌单收藏同构：重复操作由调用方按 501/502 容忍为幂等成功。
   Future<void> subscribeAlbum(int id, {required bool subscribe}) async {
-    await post('/album/subscribe', {'id': id, 't': subscribe ? 1 : 2});
+    await post('/album/sub', {'id': id, 't': subscribe ? 1 : 2});
   }
 
   /// 收藏的专辑列表（需登录）：/album/sublist 的 data[]。

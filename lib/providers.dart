@@ -570,7 +570,7 @@ final favoritePlaylistsProvider =
 });
 
 /// 专辑收藏双轨存储（与歌单收藏同构）：
-/// - 已登录：收藏走 /album/subscribe，列表来自 /album/sublist；
+/// - 已登录：收藏走 /album/sub，列表来自 /album/sublist；
 /// - 未登录：数据仅存本机 LocalStore（kLocalFavoriteAlbumsKey），无需登录即可收藏。
 /// 切换登录态时仅切换当前激活集合，两套数据各自独立保留。
 class FavoriteAlbumsNotifier extends StateNotifier<List<AlbumInfo>> {

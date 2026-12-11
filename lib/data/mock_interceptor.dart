@@ -276,18 +276,9 @@ class MockInterceptor extends Interceptor {
         }
       };
     }
-    // ---- 专辑收藏（/album/subscribe、/album/sublist）----
-    // 注意顺序：这两个前缀必须以 /album 详情分支之前匹配。
-    if (path.startsWith('/album/subscribe')) {
-      final id = int.tryParse('${q['id'] ?? ''}') ?? 0;
-      final t = int.tryParse('${q['t'] ?? ''}') ?? 0;
-      // 与真实接口同构的业务码：502=已收藏过，501=未收藏过。
-      if (id == 0 || t == 0) return {'code': 400, 'message': '请求参数错误'};
-      if (t == 1 && _subscribedAlbumIds.contains(id)) return {'code': 502};
-      if (t != 1 && !_subscribedAlbumIds.contains(id)) return {'code': 501};
-      t == 1 ? _subscribedAlbumIds.add(id) : _subscribedAlbumIds.remove(id);
-      return {'code': 200};
-    }
+    // ---- 专辑收藏（/album/sub、/album/sublist）----
+    // 注意顺序：这两个路由都要在 /album 详情分支之前匹配；且 /album/sublist
+    // 也以 /album/sub 开头，因此 /album/sub 必须精确比较，不能按前缀匹配。
     if (path.startsWith('/album/sublist')) {
       return {
         'code': 200,
@@ -297,6 +288,16 @@ class MockInterceptor extends Interceptor {
           for (final id in _subscribedAlbumIds) _albumJson(id),
         ],
       };
+    }
+    if (path == '/album/sub') {
+      final id = int.tryParse('${q['id'] ?? ''}') ?? 0;
+      final t = int.tryParse('${q['t'] ?? ''}') ?? 0;
+      // 与真实接口同构的业务码：502=已收藏过，501=未收藏过。
+      if (id == 0 || t == 0) return {'code': 400, 'message': '请求参数错误'};
+      if (t == 1 && _subscribedAlbumIds.contains(id)) return {'code': 502};
+      if (t != 1 && !_subscribedAlbumIds.contains(id)) return {'code': 501};
+      t == 1 ? _subscribedAlbumIds.add(id) : _subscribedAlbumIds.remove(id);
+      return {'code': 200};
     }
     // ---- 专辑详情（/album）：与真实接口同构，曲目复用 _songs ----
     if (path.startsWith('/album')) {
