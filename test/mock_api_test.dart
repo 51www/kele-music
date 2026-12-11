@@ -114,6 +114,32 @@ void main() {
     api.setCookie(null);
   });
 
+  test('歌单搜索：/cloudsearch type=1000 返回可解析的歌单列表', () async {
+    final list = await api.searchPlaylists('mock');
+    expect(list, isNotEmpty);
+    expect(list.first.name, contains('Mock 搜索歌单'));
+    expect(list.first.trackCount, greaterThan(0));
+  });
+
+  test('专辑收藏：subscribe 后 sublist 可见，501/502 幂等业务码', () async {
+    api.setCookie('MUSIC_U=mock_cookie_uid_1');
+    // 首次收藏成功 → sublist 能读到，artists 数组形态被正确解析。
+    await api.subscribeAlbum(3, subscribe: true);
+    final albums = await api.subscribedAlbums();
+    expect(albums.map((a) => a.id), contains(3));
+    final album = albums.firstWhere((a) => a.id == 3);
+    expect(album.name, contains('Mock 专辑'));
+    expect(album.artistName, 'Mock 歌手 1');
+    // 重复收藏 → 502；取消后 → sublist 不再包含；重复取消 → 501。
+    expect(() => api.subscribeAlbum(3, subscribe: true),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', 502)));
+    await api.subscribeAlbum(3, subscribe: false);
+    expect((await api.subscribedAlbums()).map((a) => a.id), isNot(contains(3)));
+    expect(() => api.subscribeAlbum(3, subscribe: false),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', 501)));
+    api.setCookie(null);
+  });
+
   test('频率闸门：/login/refresh 二次调用强制等待（验证 ≥1 次 10 分钟间隔逻辑被触发）', () async {
     // 这里只验证闸门不抛错、请求能串行通过（真实间隔 10 分钟由节拍器保证，
     // 测试只测第一次通过路径，避免测试本身跑 10 分钟）。

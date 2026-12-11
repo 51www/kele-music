@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/errors.dart';
 import '../../core/styles.dart';
 import '../../core/widgets.dart';
@@ -7,6 +8,9 @@ import '../../data/models.dart';
 import '../../providers.dart';
 import '../player/play_utils.dart' as play;
 import '../player/song_actions.dart';
+
+/// 搜索结果分类：单曲 / 歌单（共用 /cloudsearch，仅 type 不同）。
+enum _SearchKind { songs, playlists }
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -17,7 +21,9 @@ class SearchScreen extends ConsumerStatefulWidget {
 class _SearchScreenState extends ConsumerState<SearchScreen> {
   final _ctrl = TextEditingController();
   final _focus = FocusNode();
+  _SearchKind _kind = _SearchKind.songs;
   List<Song> _songs = [];
+  List<Playlist> _playlists = [];
   String _query = '';
   bool _loading = false;
   String? _error;
@@ -34,24 +40,47 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     if (kw.isEmpty) return;
     // 点热词/历史词时回填输入框。
     if (kw != _ctrl.text) _ctrl.text = kw;
+    ref.read(searchHistoryProvider.notifier).add(kw);
+    await _fetch(kw, reset: true);
+  }
+
+  /// 按当前分类拉取结果。[reset] 为新关键词搜索，清空另一分类的旧结果。
+  Future<void> _fetch(String kw, {bool reset = false}) async {
     setState(() {
       _loading = true;
       _error = null;
       _query = kw;
+      if (reset) {
+        _songs = [];
+        _playlists = [];
+      }
     });
-    ref.read(searchHistoryProvider.notifier).add(kw);
     try {
-      _songs = await ref.read(apiProvider).search(kw);
+      final api = ref.read(apiProvider);
+      if (_kind == _SearchKind.songs) {
+        _songs = await api.search(kw);
+      } else {
+        _playlists = await api.searchPlaylists(kw);
+      }
     } catch (e) {
       _error = e is ApiException ? e.userMessage : e.toString();
     }
     if (mounted) setState(() => _loading = false);
   }
 
+  /// 切换分类：当前关键词已搜过就直接展示，没有该分类结果才补一次请求。
+  void _switchKind(_SearchKind kind) {
+    if (kind == _kind) return;
+    setState(() => _kind = kind);
+    final list = kind == _SearchKind.songs ? _songs : _playlists;
+    if (list.isEmpty && _query.isNotEmpty) _fetch(_query);
+  }
+
   void _clearInput() {
     _ctrl.clear();
     setState(() {
       _songs = [];
+      _playlists = [];
       _query = '';
       _error = null;
     });
@@ -91,7 +120,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     textInputAction: TextInputAction.search,
                     onSubmitted: (_) => _doSearch(),
                     decoration: InputDecoration(
-                      hintText: '搜索歌曲 / 歌手 / 专辑',
+                      hintText: '搜索歌曲 / 歌手 / 歌单',
                       hintStyle: TextStyle(color: style.textSecondary),
                       prefixIcon:
                           Icon(Icons.search, color: style.textSecondary),
@@ -114,6 +143,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
+                  SizedBox(height: sp.inline),
+                  // 分类切换：单曲 / 歌单。
+                  Row(
+                    children: [
+                      _kindChip(style, '单曲', _SearchKind.songs),
+                      const SizedBox(width: 8),
+                      _kindChip(style, '歌单', _SearchKind.playlists),
+                    ],
+                  ),
                   if (_loading)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
@@ -130,7 +168,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                 color: Colors.redAccent, fontSize: 13))),
                   Expanded(
                     child: _query.isNotEmpty
-                        ? _buildResults(style)
+                        ? (_kind == _SearchKind.songs
+                            ? _buildResults(style)
+                            : _buildPlaylistResults(style))
                         : _buildIdle(style, history, hots),
                   ),
                 ],
@@ -139,6 +179,30 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// 分类胶囊：选中态用主文字色反底，与全局中性风格一致。
+  Widget _kindChip(AppStyle style, String label, _SearchKind kind) {
+    final selected = _kind == kind;
+    return ChoiceChip(
+      label: Text(
+        label,
+        style: TextStyle(
+            color: selected ? style.bgBottom : style.textPrimary,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600),
+      ),
+      selected: selected,
+      onSelected: (_) => _switchKind(kind),
+      showCheckmark: false,
+      selectedColor: style.textPrimary,
+      backgroundColor: Colors.transparent,
+      side: BorderSide(color: style.surfaceBorder),
+      visualDensity: VisualDensity.compact,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: style.surfaceBorder)),
     );
   }
 
@@ -260,11 +324,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  /// 搜索结果：序号 + 封面 + 名称/歌手·专辑 + 时长 + ⋮ 操作菜单。
+  /// 单曲搜索结果：序号 + 封面 + 名称/歌手·专辑 + 时长 + ⋮ 操作菜单。
   Widget _buildResults(AppStyle style) {
     if (_songs.isEmpty && !_loading) {
       return EmptyState(
-          icon: Icons.search_off, title: '没有找到「$_query」相关内容', hint: '换个关键词试试');
+          icon: Icons.search_off, title: '没有找到「$_query」相关单曲', hint: '换个关键词试试');
     }
     return ListView.separated(
       padding: AppSpacing.of(context).scrollPadding,
@@ -288,6 +352,45 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             // 拦截点击，避免冒泡触发整行播放。
             onPressed: () => showSongActionsSheet(context, ref, s),
           ),
+        );
+      },
+    );
+  }
+
+  /// 歌单搜索结果：封面 + 名称 + 曲目数/播放量，点击进歌单详情。
+  Widget _buildPlaylistResults(AppStyle style) {
+    if (_playlists.isEmpty && !_loading) {
+      return EmptyState(
+          icon: Icons.search_off,
+          title: '没有找到「$_query」相关歌单',
+          hint: '换个关键词试试');
+    }
+    return ListView.separated(
+      padding: AppSpacing.of(context).scrollPadding,
+      itemCount: _playlists.length,
+      separatorBuilder: (_, __) => Divider(
+          color: style.textSecondary.withValues(alpha: 0.12),
+          height: 1,
+          indent: AppSpacing.micro),
+      itemBuilder: (c, i) {
+        final p = _playlists[i];
+        return ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: AppSpacing.micro),
+          leading: CoverImage(
+              url: p.coverImgUrl,
+              size: 52,
+              radius: BorderRadius.circular(style.uiRadius / 2)),
+          title: Text(p.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: style.textPrimary)),
+          subtitle: Text('${p.trackCount} 首 · ${fmtCount(p.playCount)} 次播放',
+              maxLines: 1,
+              style: TextStyle(color: style.textSecondary, fontSize: 12)),
+          trailing: Icon(Icons.chevron_right,
+              color: style.textSecondary, size: 20),
+          onTap: () => context.push('/playlist/${p.id}'),
         );
       },
     );

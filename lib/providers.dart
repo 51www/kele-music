@@ -569,6 +569,116 @@ final favoritePlaylistsProvider =
   return notifier;
 });
 
+/// 专辑收藏双轨存储（与歌单收藏同构）：
+/// - 已登录：收藏走 /album/subscribe，列表来自 /album/sublist；
+/// - 未登录：数据仅存本机 LocalStore（kLocalFavoriteAlbumsKey），无需登录即可收藏。
+/// 切换登录态时仅切换当前激活集合，两套数据各自独立保留。
+class FavoriteAlbumsNotifier extends StateNotifier<List<AlbumInfo>> {
+  FavoriteAlbumsNotifier(this._api) : super(const []) {
+    if (_uid == 0) _loadLocal();
+  }
+  final NcmApi _api;
+
+  int _uid = 0;
+
+  /// 是否处于未登录的本地存储模式（供 UI 文案区分「本机」/「账号」）。
+  bool get isLocal => _uid == 0;
+
+  bool isFavorite(int albumId) => state.any((a) => a.id == albumId);
+
+  /// 登录资料变化入口。
+  Future<void> onProfile(int uid) async {
+    if (uid == _uid) return;
+    _uid = uid;
+    if (uid == 0) {
+      _loadLocal();
+    } else {
+      await refresh();
+    }
+  }
+
+  /// 手动刷新（音乐库「专辑」页签下拉）。登录态从云端重拉，未登录读本机。
+  Future<void> refresh() async {
+    if (_uid == 0) {
+      _loadLocal();
+      return;
+    }
+    final uid = _uid;
+    try {
+      // 破缓存拉取：收藏/取消后必须看到最新列表（GET 默认命中 120s 缓存）。
+      final list = await _api.subscribedAlbums(bustCache: true);
+      if (_uid != uid) return; // 登录态已切换，丢弃过期结果。
+      state = list;
+    } catch (_) {
+      // 拉取失败保留旧数据，由 UI 下拉重试。
+    }
+  }
+
+  /// 收藏/取消收藏：在线走云端（乐观更新+失败回滚），离线仅写本机。
+  /// 业务码 501（未收藏过）/502（已收藏过）视为幂等成功，不回滚。
+  Future<void> toggle(AlbumInfo album) async {
+    final willFav = !isFavorite(album.id);
+    if (_uid == 0) {
+      state = willFav
+          ? [album, ...state.where((a) => a.id != album.id)]
+          : state.where((a) => a.id != album.id).toList();
+      _persistLocal();
+      return;
+    }
+    final prev = state;
+    state = willFav
+        ? [album, ...state.where((a) => a.id != album.id)]
+        : state.where((a) => a.id != album.id).toList();
+    try {
+      await _api.subscribeAlbum(album.id, subscribe: willFav);
+    } on ApiException catch (e) {
+      if (e.code == 501 || e.code == 502) return; // 与服务端状态已一致。
+      state = prev;
+      rethrow;
+    } catch (_) {
+      state = prev;
+      rethrow;
+    }
+  }
+
+  /// 从本机 LocalStore 恢复离线收藏的专辑。
+  void _loadLocal() {
+    try {
+      final raw = LocalStore.instance.getString(kLocalFavoriteAlbumsKey);
+      if (raw == null || raw.isEmpty) {
+        state = const [];
+        return;
+      }
+      final j = jsonDecode(raw) as List;
+      state = j
+          .map((e) => AlbumInfo.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    } catch (_) {
+      state = const []; // 数据损坏按空处理。
+    }
+  }
+
+  /// 本机集合落盘。
+  void _persistLocal() {
+    try {
+      LocalStore.instance.setString(kLocalFavoriteAlbumsKey,
+          jsonEncode(state.map((a) => a.toJson()).toList()));
+    } catch (_) {
+      // 落盘失败不影响本次会话。
+    }
+  }
+}
+
+/// 桥接登录资料 → 收藏专辑列表。
+final favoriteAlbumsProvider =
+    StateNotifierProvider<FavoriteAlbumsNotifier, List<AlbumInfo>>((ref) {
+  final notifier = FavoriteAlbumsNotifier(ref.watch(apiProvider));
+  ref.listen(userProfileProvider, (_, next) {
+    notifier.onProfile(next.valueOrNull?.userId ?? 0);
+  }, fireImmediately: true);
+  return notifier;
+});
+
 /// 「创建」页签的歌单条目（用户自建，双轨视图模型）：
 /// - 已登录：云端歌单，meta 来自 /user/playlist（creator==uid），tracks 为 null
 ///   （详情经 /playlist/detail 拉取，曲目数用 trackCount）；

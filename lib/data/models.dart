@@ -197,18 +197,41 @@ class AlbumInfo {
     required this.subType,
   });
 
-  factory AlbumInfo.fromJson(Map<String, dynamic> j) => AlbumInfo(
-        id: (j['id'] as num?)?.toInt() ?? 0,
-        name: (j['name'] ?? '').toString(),
-        picUrl: (j['picUrl'] ?? j['blurPicUrl'] ?? '').toString(),
-        artistName:
-            ((j['artist'] as Map<String, dynamic>?)?['name'] ?? '').toString(),
-        company: (j['company'] ?? '').toString(),
-        description: (j['description'] ?? '').toString(),
-        publishTime: (j['publishTime'] as num?)?.toInt() ?? 0,
-        size: (j['size'] as num?)?.toInt() ?? 0,
-        subType: (j['subType'] ?? j['type'] ?? '').toString(),
-      );
+  factory AlbumInfo.fromJson(Map<String, dynamic> j) {
+    // 专辑详情（/album）用单对象 artist，收藏列表（/album/sublist）与
+    // 搜索（/cloudsearch type=10）用 artists 数组，两种形态都要能解析。
+    final artist = j['artist'] as Map<String, dynamic>?;
+    final artists = j['artists'] as List?;
+    final firstArtist = (artists != null &&
+            artists.isNotEmpty &&
+            artists.first is Map)
+        ? artists.first as Map
+        : null;
+    return AlbumInfo(
+      id: (j['id'] as num?)?.toInt() ?? 0,
+      name: (j['name'] ?? '').toString(),
+      picUrl: (j['picUrl'] ?? j['blurPicUrl'] ?? '').toString(),
+      artistName: (artist?['name'] ?? firstArtist?['name'] ?? '').toString(),
+      company: (j['company'] ?? '').toString(),
+      description: (j['description'] ?? '').toString(),
+      publishTime: (j['publishTime'] as num?)?.toInt() ?? 0,
+      size: (j['size'] as num?)?.toInt() ?? 0,
+      subType: (j['subType'] ?? j['type'] ?? '').toString(),
+    );
+  }
+
+  /// 序列化（本机收藏持久化用）；fromJson 可直接还原。
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'picUrl': picUrl,
+        'artist': {'name': artistName},
+        'company': company,
+        'description': description,
+        'publishTime': publishTime,
+        'size': size,
+        'subType': subType,
+      };
 
   /// 发行日期：字段缺失或异常时给可读兜底，不把原始时间戳漏到 UI。
   String get publishLabel {

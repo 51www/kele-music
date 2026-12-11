@@ -11,6 +11,7 @@ const String kStyleIndexKey = 'ncm_style_index';
 //   登录后两者各自独立保留（登录态展现云端集合，登出回落本机集合）。
 const String kLocalFavoriteSongsKey = 'ncm_local_favorite_songs';
 const String kLocalFavoritePlaylistsKey = 'ncm_local_favorite_playlists';
+const String kLocalFavoriteAlbumsKey = 'ncm_local_favorite_albums';
 const String kPlayModeKey = 'ncm_play_mode';
 const String kSearchHistoryKey = 'ncm_search_history';
 // 本地歌单（「本地」页签）：内嵌曲目（含 file:// 本地路径）的歌单集合。

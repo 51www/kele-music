@@ -10,9 +10,10 @@ import '../../providers.dart';
 import '../local/local_screen.dart';
 import '../player/play_utils.dart' as play;
 
-/// 音乐库：四个页签——「单曲」（收藏的歌曲）、「收藏」（收藏的歌单 + 固定的
-/// 「我喜欢的音乐」入口）、「创建」（用户自建歌单，可增删改；登录后与云端账号
-/// 同步，未登录仅存本机）与「本地」（本机音频歌单，见 LocalScreen）。
+/// 音乐库：四个页签——「单曲」（收藏的歌曲）、「收藏」（收藏的歌单与专辑
+/// 顺序排列，未登录额外固定「我喜欢的音乐」入口）、「创建」（用户自建歌单，
+/// 可增删改；登录后与云端账号同步，未登录仅存本机）与「本地」（本机音频歌单，
+/// 见 LocalScreen）。
 /// 收藏数据随登录态自动切换来源：已登录同步自账号，未登录来自本机。
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -42,6 +43,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final sp = AppSpacing.of(context);
     final likedSongs = ref.watch(likedSongsProvider);
     final favPlaylists = ref.watch(favoritePlaylistsProvider);
+    final favAlbums = ref.watch(favoriteAlbumsProvider);
     final created = ref.watch(createdPlaylistsProvider);
     final authed =
         ref.watch(authStateProvider).status == AuthStatus.authenticated;
@@ -107,7 +109,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                       controller: _tab,
                       children: [
                         _buildSongs(style, likedSongs, authed),
-                        _buildFavTab(style, favPlaylists, likedSongs, authed),
+                        _buildFavTab(
+                            style, favPlaylists, favAlbums, likedSongs, authed),
                         _buildCreatedTab(style, created, authed),
                         const LocalScreen(),
                       ],
@@ -256,13 +259,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     );
   }
 
-  // ── 收藏页签：收藏的歌单（只读）；未登录额外固定「我喜欢的音乐」入口 ──
+  // ── 收藏页签：收藏的歌单与专辑顺序排列（不分组、只读）；
+  // 未登录额外固定「我喜欢的音乐」入口 ──
   // 登录用户的「我喜欢的音乐」不单独展示：随云端 /user/playlist 原样出现在
   // 「创建」页签首位。
 
   Widget _buildFavTab(AppStyle style, List<Playlist> favPlaylists,
-      LikedSongsState likedState, bool authed) {
+      List<AlbumInfo> favAlbums, LikedSongsState likedState, bool authed) {
     final sp = AppSpacing.of(context);
+    final isEmpty = favPlaylists.isEmpty && favAlbums.isEmpty;
     return ListView(
       padding: sp.scrollPadding,
       children: [
@@ -271,21 +276,45 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           _likedSongsTile(
               style, likedState.songs.length, () => context.push('/liked-songs')),
         ],
-        // 该页签只有收藏的歌单，不再设栏目标题，列表直接与页签行对齐
+        // 歌单在前、专辑在后，同一条列表顺序排列，不设分组标题
         // （顶部间距与其他页签一致，均来自 scrollPadding）。
         if (favPlaylists.isNotEmpty)
-          for (final p in favPlaylists) _playlistTile(style, p)
-        else
+          for (final p in favPlaylists) _playlistTile(style, p),
+        if (favAlbums.isNotEmpty)
+          for (final a in favAlbums) _albumTile(style, a),
+        if (isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.micro, vertical: AppSpacing.md),
             child: Text(
                 authed
-                    ? '在歌单详情页点击右上角 ⛉ 收藏，将同步到你的账号'
-                    : '在歌单详情页点击右上角 ⛉ 收藏，将保存在本机',
+                    ? '在歌单或专辑详情页点击右上角 ⛉ 收藏，将同步到你的账号'
+                    : '在歌单或专辑详情页点击右上角 ⛉ 收藏，将保存在本机',
                 style: TextStyle(color: style.textSecondary, fontSize: 12.5)),
           ),
       ],
+    );
+  }
+
+  /// 收藏的专辑条目：封面 + 名称 + 艺人，点击进专辑详情。
+  Widget _albumTile(AppStyle style, AlbumInfo a) {
+    return ListTile(
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: AppSpacing.micro),
+      leading: CoverImage(
+          url: a.picUrl,
+          size: 52,
+          radius: BorderRadius.circular(style.uiRadius / 2)),
+      title: Text(a.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: style.textPrimary)),
+      subtitle: Text(a.artistName.isEmpty ? '未知艺人' : a.artistName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: style.textSecondary, fontSize: 12)),
+      trailing: Icon(Icons.chevron_right, color: style.textSecondary, size: 20),
+      onTap: () => context.push('/album/${a.id}'),
     );
   }
 

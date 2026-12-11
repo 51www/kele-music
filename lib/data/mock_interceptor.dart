@@ -22,6 +22,9 @@ class MockInterceptor extends Interceptor {
   /// 已收藏的歌单 id（初始收藏 2002，验证收藏 Tab 非空）。
   final Set<int> _subscribedIds = {2002};
 
+  /// 已收藏的专辑 id（初始收藏 2，验证「音乐库 · 专辑」页签非空）。
+  final Set<int> _subscribedAlbumIds = {2};
+
   // ---- 创建歌单 mock 状态（对应 /playlist/create 等增删改接口） ----
   int _createdSeq = 0;
   final List<Map<String, dynamic>> _createdExtra = [];
@@ -244,8 +247,21 @@ class MockInterceptor extends Interceptor {
         ]
       };
     }
-    // /cloudsearch（新搜索接口）与旧 /search 同构，共用同一份 mock 歌曲。
+    // /cloudsearch（新搜索接口）与旧 /search 同构；type=1000 时返回歌单，
+    // 否则返回歌曲（默认 type=1）。
     if (path.startsWith('/cloudsearch') || path.startsWith('/search')) {
+      final type = int.tryParse('${q['type'] ?? '1'}') ?? 1;
+      if (type == 1000) {
+        return {
+          'code': 200,
+          'result': {
+            'playlists': [
+              _playlist(4001, 'Mock 搜索歌单 · 流行', trackCount: 12),
+              _playlist(4002, 'Mock 搜索歌单 · 夜晚', trackCount: 8, userId: 2),
+            ]
+          }
+        };
+      }
       return {
         'code': 200,
         'result': {'songs': _songs}
@@ -258,6 +274,28 @@ class MockInterceptor extends Interceptor {
           ..._playlist(2001, 'Mock 每日精选', trackCount: _songs.length),
           'tracks': _songs,
         }
+      };
+    }
+    // ---- 专辑收藏（/album/subscribe、/album/sublist）----
+    // 注意顺序：这两个前缀必须以 /album 详情分支之前匹配。
+    if (path.startsWith('/album/subscribe')) {
+      final id = int.tryParse('${q['id'] ?? ''}') ?? 0;
+      final t = int.tryParse('${q['t'] ?? ''}') ?? 0;
+      // 与真实接口同构的业务码：502=已收藏过，501=未收藏过。
+      if (id == 0 || t == 0) return {'code': 400, 'message': '请求参数错误'};
+      if (t == 1 && _subscribedAlbumIds.contains(id)) return {'code': 502};
+      if (t != 1 && !_subscribedAlbumIds.contains(id)) return {'code': 501};
+      t == 1 ? _subscribedAlbumIds.add(id) : _subscribedAlbumIds.remove(id);
+      return {'code': 200};
+    }
+    if (path.startsWith('/album/sublist')) {
+      return {
+        'code': 200,
+        'count': _subscribedAlbumIds.length,
+        'hasMore': false,
+        'data': [
+          for (final id in _subscribedAlbumIds) _albumJson(id),
+        ],
       };
     }
     // ---- 专辑详情（/album）：与真实接口同构，曲目复用 _songs ----
@@ -350,6 +388,25 @@ class MockInterceptor extends Interceptor {
         'userId': userId,
         'nickname': userId == 1 ? 'Mock 用户' : 'Mock 其他用户',
       },
+    };
+  }
+
+  /// 专辑元信息（/album/sublist 用）：artists 为数组，验证 AlbumInfo.fromJson
+  /// 对「详情单对象 / 列表数组」两种形态的兼容解析。
+  static Map<String, dynamic> _albumJson(int id) {
+    final n = id > 0 ? ((id - 1) % 4) + 1 : 1;
+    return {
+      'id': id,
+      'name': 'Mock 专辑 $n',
+      'picUrl': '',
+      'artists': [
+        {'id': 1, 'name': 'Mock 歌手 1'}
+      ],
+      'company': '可乐唱片',
+      'description': '一张用于离线开发演示的虚拟专辑。',
+      'publishTime': 1704067200000, // 2024-01-01
+      'size': _songs.length,
+      'subType': '录音室专辑',
     };
   }
 

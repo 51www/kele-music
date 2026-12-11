@@ -162,6 +162,10 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final style = kStyles[ref.watch(styleIndexProvider)];
+    // 收藏专辑：元信息加载完成后可用（合法 id 即订阅 id）。
+    final meta = _meta;
+    final fav = ref.watch(favoriteAlbumsProvider
+        .select((l) => meta != null && l.any((a) => a.id == meta.id)));
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Container(
@@ -172,7 +176,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
               ? const Center(child: CircularProgressIndicator())
               : _error != null && _meta == null
                   ? _errorView(style)
-                  : _content(style),
+                  : _content(style, fav),
         ),
       ),
     );
@@ -200,7 +204,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
 
   /// 页面唯一的一次编排动效：整体淡入 + 上移 12pt。
   /// 系统开启「减少动态效果」时由 AMTokens 把时长归零，退化为瞬时呈现。
-  Widget _content(AppStyle style) => TweenAnimationBuilder<double>(
+  Widget _content(AppStyle style, bool fav) => TweenAnimationBuilder<double>(
         tween: Tween<double>(begin: 0, end: 1),
         duration: AMTokens.revealDuration(context),
         curve: Curves.easeOutCubic,
@@ -212,7 +216,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
         child: AppContentColumn(
           child: CustomScrollView(
             slivers: [
-              _hero(style),
+              _hero(style, fav),
               _actions(style),
               if (_meta != null && _meta!.description.trim().isNotEmpty)
                 _description(style),
@@ -244,7 +248,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
 
   /// Hero：封面压暗铺底 + 返回 + 眉标 / 专辑名 / 艺人·发行。
   /// 与歌单页同高同结构，但信息层不写「播放量 · 曲目数」。
-  Widget _hero(AppStyle style) {
+  Widget _hero(AppStyle style, bool fav) {
     final sp = AppSpacing.of(context);
     final meta = _meta;
     return SliverToBoxAdapter(
@@ -286,6 +290,39 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
                             backgroundColor:
                                 Colors.black.withValues(alpha: 0.30)),
                         onPressed: () => context.pop(),
+                      ),
+                      const Spacer(),
+                      // 收藏专辑：与歌单页的收藏入口同构（半透明圆形底座），
+                      // 白色镂空图标叠在浅色封面上仍可读。
+                      IconButton(
+                        icon: Icon(
+                          fav ? Icons.bookmark : Icons.bookmark_border,
+                          color: fav ? style.accent : Colors.white,
+                        ),
+                        tooltip: fav ? '取消收藏专辑' : '收藏专辑',
+                        style: IconButton.styleFrom(
+                            backgroundColor:
+                                Colors.black.withValues(alpha: 0.30)),
+                        onPressed: () async {
+                          // 云端（/album/subscribe）或本机收藏：乐观更新，
+                          // 失败回滚并提示。
+                          final notifier =
+                              ref.read(favoriteAlbumsProvider.notifier);
+                          final wasFav = notifier.isFavorite(meta.id);
+                          try {
+                            await notifier.toggle(meta);
+                            if (mounted) {
+                              showAppToast(
+                                  context,
+                                  ref,
+                                  wasFav
+                                      ? '已取消收藏「${meta.name}」'
+                                      : '已收藏「${meta.name}」');
+                            }
+                          } catch (e) {
+                            if (mounted) showErrorToast(context, ref, e);
+                          }
+                        },
                       ),
                     ],
                   ),

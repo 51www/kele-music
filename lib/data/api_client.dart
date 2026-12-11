@@ -157,6 +157,22 @@ class NcmApi {
     return list.map((e) => Song.fromJson(e)).toList();
   }
 
+  /// 歌单搜索（/cloudsearch type=1000）：无需登录。
+  /// 返回项含 name/coverImgUrl/trackCount/playCount，Playlist.fromJson
+  /// 可直接解析；与单曲搜索共用同一个新接口。
+  Future<List<Playlist>> searchPlaylists(String keyword, {int limit = 30}) async {
+    final d = await get('/cloudsearch', {
+      'keywords': keyword,
+      'type': 1000,
+      'limit': limit,
+    });
+    final list = d['result']?['playlists'] as List? ?? [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(Playlist.fromJson)
+        .toList();
+  }
+
   /// 发现页「推荐歌单」（/personalized）。[bustCache] 供下拉刷新时穿透
   /// 边缘缓存取最新；日常加载不带，走 max-age=120 缓存。
   Future<List<Playlist>> personalizedPlaylists({bool bustCache = false}) async {
@@ -314,6 +330,24 @@ class NcmApi {
   /// like=true 收藏，like=false 取消；成功返回 code 200。
   Future<void> likeSong(int id, {required bool like}) async {
     await post('/like', {'id': id, 'like': like});
+  }
+
+  /// 收藏/取消收藏专辑（需登录）。t=1 收藏，t=2 取消。
+  /// 与歌单收藏同构：重复操作由调用方按 501/502 容忍为幂等成功。
+  Future<void> subscribeAlbum(int id, {required bool subscribe}) async {
+    await post('/album/subscribe', {'id': id, 't': subscribe ? 1 : 2});
+  }
+
+  /// 收藏的专辑列表（需登录）：/album/sublist 的 data[]。
+  /// 重拉时必须破缓存——该端点是 GET，服务端会缓存 120 秒，否则会出现
+  /// 「收藏成功但列表没变」。
+  Future<List<AlbumInfo>> subscribedAlbums({bool bustCache = false}) async {
+    final d = await get('/album/sublist', {'limit': 200}, true, bustCache);
+    final list = d['data'] as List? ?? [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(AlbumInfo.fromJson)
+        .toList();
   }
 
   /// 收藏/取消收藏歌单（需登录）。t=1 收藏，t=2 取消。

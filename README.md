@@ -17,9 +17,7 @@
 - **检查更新**：设置 → 关于 → 检查更新，读取 GitHub Releases 最新版本；Android 应用内下载 APK 并拉起系统安装（可取消、不强制），下载走国内镜像加速并按 GitHub digest 做 SHA-256 完整性校验，其余平台展示更新说明并跳转 Release 页
 - **跨平台**：一套代码构建 Android / iOS / macOS / Windows / Linux / Web 六端
 
-## 待完成功能
-
-- [ ] 播放本地音乐
+ 
 
 ## 下载
 
