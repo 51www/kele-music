@@ -38,6 +38,9 @@ class SafeNetworkImage extends StatefulWidget {
   final double? width;
   final double? height;
 
+  /// cover 裁剪时的对齐方向，默认居中。
+  final Alignment alignment;
+
   /// 无 url / 加载中 / 加载失败时的兜底内容；默认黑胶占位图。
   /// 氛围背景这类「只想要真实封面」的场景可传空 Widget，避免占位圆盘外露。
   final Widget? fallback;
@@ -48,6 +51,7 @@ class SafeNetworkImage extends StatefulWidget {
     this.fit = BoxFit.cover,
     this.width,
     this.height,
+    this.alignment = Alignment.center,
     this.fallback,
   });
 
@@ -199,6 +203,7 @@ class _SafeNetworkImageState extends State<SafeNetworkImage> {
           width: widget.width,
           height: widget.height,
           fit: widget.fit,
+          alignment: widget.alignment,
           cacheWidth: cw,
           gaplessPlayback: true);
     }
@@ -207,6 +212,7 @@ class _SafeNetworkImageState extends State<SafeNetworkImage> {
       width: widget.width,
       height: widget.height,
       fit: widget.fit,
+      alignment: widget.alignment,
       // 按显示尺寸分桶解码（见 [_decodeWidth]）：省解码内存/耗时，
       // 且让同 URL 不同展示尺寸尽量共享解码缓存。
       cacheWidth: cw,
@@ -349,24 +355,14 @@ class SectionHeader extends ConsumerWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // 结构红竖块：标记「当前板块」，不用装饰性编号。
-            Container(
-              width: AMTokens.signalBar,
-              height: 28,
-              decoration: BoxDecoration(
-                color: AMTokens.signal,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                       color: style.textPrimary,
-                      fontSize: AMTokens.sectionL,
-                      fontWeight: FontWeight.w800,
+                      fontSize: AMTokens.sectionTitle,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: AMTokens.trackingSection)),
             ),
             if (action != null)
@@ -716,7 +712,7 @@ class PlaylistCard extends ConsumerStatefulWidget {
       {super.key, required this.playlist, this.size = 150, this.onTap});
 
   static const double coverGap = AppSpacing.sm;
-  static const double titleBlockHeight = 38;
+  static const double titleBlockHeight = 42;
   static double cardHeight(double size) => size + coverGap + titleBlockHeight;
 
   @override
@@ -830,13 +826,13 @@ String fmtCount(int n) {
 IconData playModeIcon(PlayMode m) {
   switch (m) {
     case PlayMode.sequential:
-      return Icons.list_alt_rounded; // 顺序播放
+      return Icons.list_alt_outlined; // 顺序播放
     case PlayMode.loop:
-      return Icons.repeat_rounded;
+      return Icons.repeat_outlined;
     case PlayMode.repeatOne:
-      return Icons.repeat_one_rounded;
+      return Icons.repeat_one_outlined;
     case PlayMode.shuffle:
-      return Icons.shuffle_rounded;
+      return Icons.shuffle_outlined;
   }
 }
 

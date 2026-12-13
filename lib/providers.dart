@@ -1126,12 +1126,11 @@ class StyleNotifier extends StateNotifier<int> {
 final styleIndexProvider =
     StateNotifierProvider<StyleNotifier, int>((ref) => StyleNotifier());
 
-/// 播放设置：在线播放音质 / 下载音质 / 播放页视觉（持久化）。
+/// 播放设置：在线播放音质 / 下载音质（持久化）。
 /// urlResolver 闭包经 currentPlayLevel() 取值，改档位后下一次解析音源立即生效。
 class PlaybackSettings {
   final String playLevel;
   final String downloadLevel;
-  final String nowPlayingVisual;
 
   /// 冷启动自动播放（默认关）：打开后每次冷启动都会出声——断点在
   /// [kAutoPlayResumeWindow] 内则续播，否则播今日推荐。
@@ -1139,20 +1138,17 @@ class PlaybackSettings {
   const PlaybackSettings(
       {this.playLevel = 'standard',
       this.downloadLevel = 'standard',
-      this.nowPlayingVisual = kVisualVinylWave,
       this.autoPlayOnLaunch = false});
 
   /// 单项更新：避免各 setter 手抄全部字段（漏抄会把开关悄悄重置）。
   PlaybackSettings copyWith({
     String? playLevel,
     String? downloadLevel,
-    String? nowPlayingVisual,
     bool? autoPlayOnLaunch,
   }) =>
       PlaybackSettings(
         playLevel: playLevel ?? this.playLevel,
         downloadLevel: downloadLevel ?? this.downloadLevel,
-        nowPlayingVisual: nowPlayingVisual ?? this.nowPlayingVisual,
         autoPlayOnLaunch: autoPlayOnLaunch ?? this.autoPlayOnLaunch,
       );
 }
@@ -1169,13 +1165,9 @@ class PlaybackSettingsNotifier extends StateNotifier<PlaybackSettings> {
   Future<void> _load() async {
     try {
       final sp = LocalStore.instance;
-      final visual = sp.getString(kNowPlayingVisualKey);
       state = PlaybackSettings(
         playLevel: sp.getString(kPlayQualityKey) ?? 'standard',
         downloadLevel: sp.getString(kDownloadQualityKey) ?? 'standard',
-        // 脏值兜底：不在合法枚举内时回落默认黑胶动效。
-        nowPlayingVisual:
-            kNowPlayingVisuals.contains(visual) ? visual! : kVisualVinylWave,
         autoPlayOnLaunch: sp.getBool(kAutoPlayOnLaunchKey) ?? false,
       );
     } catch (_) {
@@ -1195,17 +1187,6 @@ class PlaybackSettingsNotifier extends StateNotifier<PlaybackSettings> {
     state = state.copyWith(downloadLevel: level);
     final sp = LocalStore.instance;
     sp.setString(kDownloadQualityKey, level);
-  }
-
-  /// 切换播放页视觉（黑胶动效/经典静态），立即生效并持久化。
-  Future<void> setNowPlayingVisual(String visual) async {
-    if (!kNowPlayingVisuals.contains(visual) ||
-        visual == state.nowPlayingVisual) {
-      return;
-    }
-    state = state.copyWith(nowPlayingVisual: visual);
-    final sp = LocalStore.instance;
-    sp.setString(kNowPlayingVisualKey, visual);
   }
 
   /// 打开应用时自动播放：只影响「下一次冷启动」，不立即触发播放。

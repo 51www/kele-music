@@ -24,11 +24,6 @@ const String kRadarCacheKey = 'radar_playlist_cache';
 /// LocalStore 中发现页整页数据缓存键（A 方案：缓存优先 + 后台刷新）。
 const String kDiscoverCacheKey = 'discover_page_cache';
 
-/// 横向列表里歌单卡的封面边长（同时决定整排卡片宽度与列表容器高度）。
-/// 随断点放大，宽屏一屏能看到更多内容；卡片间距仍由 `AppSpacing` 统一。
-double _playlistCardSize(AppSpacingMetrics sp) =>
-    sp.isCompact ? 130 : (sp.isMedium ? 146 : 158);
-
 class DiscoverScreen extends ConsumerStatefulWidget {
   const DiscoverScreen({super.key});
   @override
@@ -368,7 +363,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                           OutlinedButton.icon(
                             onPressed: _load,
                             icon:
-                                Icon(Icons.refresh, color: style.textSecondary),
+                                Icon(Icons.refresh_outlined, color: style.textSecondary),
                             label: Text('重试',
                                 style: TextStyle(color: style.textSecondary)),
                           ),
@@ -387,6 +382,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                             // 每个板块自带上边距（AppSection 承担），因此板块缺席
                             // （游客态 / 空数据）时不会残留空档，相邻留白恒定。
                             _buildHero(style),
+                            _buildQuickDualCards(style),
                             _buildPlaylistsSection(style),
                             _buildNewSongsSection(style),
                             _buildRankingsSection(style),
@@ -398,17 +394,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       ),
     );
   }
-
-  /// 板块标题右侧动作按钮的统一样式：高度压到标题行内（24），不撑高标题行；
-  /// 字号与卡片标题一致（12.5），保证「更多 / 全部」与板块标题同级。
-  ButtonStyle _sectionActionStyle(AppStyle style) => TextButton.styleFrom(
-        foregroundColor: style.accent,
-        minimumSize: const Size(0, 24),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
-        textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-      );
 
   /// 问候头：按时段问候 + 日期，右侧搜索入口。
   Widget _buildHeader(AppStyle style) {
@@ -436,9 +421,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                       color: style.textPrimary,
-                      fontSize: AMTokens.displayXL,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: AMTokens.trackingTight)),
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -1)),
               const SizedBox(height: AppSpacing.micro),
               Text(date,
                   style: TextStyle(
@@ -449,14 +434,21 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
           ),
         ),
         // 搜索页在导航项移除后的唯一入口：保留此按钮，勿随导航一起删除。
-        IconButton.filledTonal(
-          onPressed: () => context.go('/search'),
-          icon: Icon(Icons.search, color: style.textPrimary),
-          style: IconButton.styleFrom(
-            backgroundColor: style.surface,
-            side: BorderSide(color: style.surfaceBorder),
+        GestureDetector(
+          onTap: () => context.go('/search'),
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: style.surface,
+              border: Border.all(color: style.surfaceBorder, width: 0.5),
+              boxShadow: AMTokens.glassShadows(Theme.of(context).brightness),
+            ),
+            alignment: Alignment.center,
+            child: Icon(Icons.search_outlined, color: style.textPrimary, size: 22),
           ),
-          tooltip: '搜索',
         ),
       ],
     );
@@ -527,11 +519,11 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                     color: Colors.white,
-                                    fontSize: AMTokens.displayL,
+                                    fontSize: 28,
                                     fontWeight: FontWeight.w800,
-                                    letterSpacing: -1.2)),
+                                    letterSpacing: -0.8)),
                             const SizedBox(height: AppSpacing.xxs),
-                            Text('${fmtCount(p.playCount)} 次播放',
+                            Text('${p.trackCount} 首',
                                 style: TextStyle(
                                     color: Colors.white.withValues(alpha: 0.75),
                                     fontSize: 12)),
@@ -539,31 +531,24 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                         ),
                       ),
                       SizedBox(width: sp.block),
-                      SizedBox(
-                        height: 32,
-                        child: FilledButton.icon(
-                          onPressed: _busyHero ? null : () => _playPlaylist(p),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AMTokens.signal,
-                            foregroundColor: AMTokens.signalOn,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                  AMTokens.radiusPill),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.md),
+                      GestureDetector(
+                        onTap: _busyHero ? null : () => _playPlaylist(p),
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AMTokens.signal,
                           ),
-                          icon: _busyHero
+                          alignment: Alignment.center,
+                          child: _busyHero
                               ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2))
-                              : const Icon(Icons.play_arrow, size: 18),
-                          label: const Text('播放',
-                              style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600)),
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.white))
+                              : const Icon(Icons.play_arrow,
+                                  color: Colors.white, size: 26),
                         ),
                       ),
                     ],
@@ -577,29 +562,18 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     );
   }
 
-  /// 推荐歌单：横向滚动。未登录 = /personalized 现状；登录态最前固定插入
-  /// 「每日推荐」与「私人雷达」头卡（原「个人专属」栏目已并入，栏目名保留），
-  /// 其后仍为 /personalized 歌单。标题右侧「更多」进入 /all-playlists——
-  /// 登录态恒有每日推荐头卡，栏目与「更多」入口恒在。
+  /// 推荐歌单：/personalized 常规横条依次向下。Hero 大图取的是列表第一条，
+  /// 这里把它排除，避免重复；每日推荐 / 私人雷达见上方双封面快捷卡。
   Widget _buildPlaylistsSection(AppStyle style) {
-    // 头卡看实时登录态（与 authStateProvider 同步）：登录恢复一到立即出现，
-    // 歌单数据随后由 ref.listen 触发的 _load 补齐。
-    final authed =
-        ref.watch(authStateProvider).status == AuthStatus.authenticated;
-    final size = _playlistCardSize(AppSpacing.of(context));
-    final items = <Playlist>[
-      if (authed) ...[
-        const Playlist(
-            id: kDailyRecommendId,
-            name: '每日推荐',
-            coverImgUrl: '',
-            trackCount: 0,
-            playCount: 0),
-        if (_pinnedRadar != null) _pinnedRadar!,
-      ],
-      ..._playlists,
-    ];
-    if (items.isEmpty) return const SizedBox.shrink();
+    final sp = AppSpacing.of(context);
+    // 只要接口有数据板块就在：标题右侧「更多」是进入 /all-playlists 的唯一
+    // 入口，不能因去重裁剪后列表为空而一起消失（历史上踩过这个坑）。
+    if (_playlists.isEmpty) return const SizedBox.shrink();
+    final heroId = _playlists.first.id;
+    final rest = _playlists
+        .where((p) => p.id != heroId)
+        .take(8)
+        .toList();
     return AppSection(
       title: '推荐歌单',
       action: TextButton(
@@ -607,125 +581,167 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         style: _sectionActionStyle(style),
         child: const Text('更多'),
       ),
-      child: AppHorizontalStrip(
-        // 高度与卡片实际高度一致，避免列表容器下方出现一条死白
-        //（那条死白会让本处的板块间距看起来比别处宽）。
-        height: PlaylistCard.cardHeight(size),
-        itemCount: items.length,
-        itemBuilder: (c, i) {
-          final p = items[i];
-          if (p.id == kDailyRecommendId) {
-            return _buildDailyRecommendTile(style, size);
-          }
-          return PlaylistCard(
-            playlist: p,
-            size: size,
-            onTap: () => context.push('/playlist/${p.id}'),
-          );
-        },
+      child: Column(
+        children: [
+          for (var i = 0; i < rest.length; i++)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : sp.inline),
+              child: _playlistRow(style, rest[i]),
+            ),
+        ],
       ),
     );
   }
 
-  /// 「每日推荐」文字封面（签名元素）：强调色渐变打底，大号「每日/推荐」
-  /// 错位排版为主角，左上角当天日期小字（每日更新语义），右下角低透明度
-  /// 唱片圆环做质感。边长与同排歌单卡一致（[size]），底边齐平。
-  Widget _buildDailyRecommendTile(AppStyle style, double size) {
-    final now = DateTime.now();
-    final deep = Color.lerp(style.accent, Colors.black, 0.42)!;
-    const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
-    Widget ring(double size, double alpha) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-                color: Colors.white.withValues(alpha: alpha), width: 1.5)));
+  /// 板块标题右侧「更多」动作按钮：紧凑压进行高内，不撑高标题行。
+  ButtonStyle _sectionActionStyle(AppStyle style) => TextButton.styleFrom(
+        foregroundColor: style.accent,
+        minimumSize: const Size(0, 24),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+        textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+      );
+
+  /// 每日推荐 / 私人雷达：推荐歌单上方一行两个扁矮固定入口卡。
+  /// 封面为固定渐变（不重新拉取），标题由代码叠上去，避免方形封面被
+  /// 横向裁剪后文字看不全。
+  Widget _buildQuickDualCards(AppStyle style) {
+    final authed =
+        ref.watch(authStateProvider).status == AuthStatus.authenticated;
+    if (!authed) return const SizedBox.shrink();
+    final sp = AppSpacing.of(context);
+    final radar = _pinnedRadar;
+
+    final children = <Widget>[
+      Expanded(
+        child: _quickCoverCard(
+          style: style,
+          variant: 'daily',
+          title: '每日推荐',
+          onTap: () => context.push('/daily-recommend'),
+        ),
+      ),
+      if (radar != null) ...[
+        SizedBox(width: sp.inline),
+        Expanded(
+          child: _quickCoverCard(
+            style: style,
+            variant: 'radar',
+            title: '私人雷达',
+            onTap: () => context.push('/playlist/${radar.id}'),
+          ),
+        ),
+      ],
+    ];
+    return AppSection(child: Row(children: children));
+  }
+
+  /// 快捷封面卡：扁矮横向（高度固定），固定渐变背景 + 居中白色标题。
+  Widget _quickCoverCard({
+    required AppStyle style,
+    required String variant,
+    required String title,
+    required VoidCallback onTap,
+  }) {
+    final deep = Color.lerp(style.accent, Colors.black, 0.38)!;
+    final colors = variant == 'daily'
+        ? [style.accent, deep]
+        : const [Color(0xFF465258), Color(0xFF243033)];
     return GestureDetector(
-      onTap: () => context.push('/daily-recommend'),
+      onTap: onTap,
       child: SizedBox(
-        width: size,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(style.uiRadius),
-                gradient: LinearGradient(
+        height: 88,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AMTokens.radiusArt),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: colors,
+              ),
+            ),
+            child: Center(
+              child: ShaderMask(
+                blendMode: BlendMode.srcIn,
+                shaderCallback: (bounds) => LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [style.accent, deep],
-                ),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(style.uiRadius),
-                child: Stack(
-                  children: [
-                    // 唱片圆环：右下角探出画布，只留弧线，克制不抢主体。
-                    Positioned(right: -38, bottom: -52, child: ring(116, 0.20)),
-                    Positioned(right: -10, bottom: -24, child: ring(64, 0.14)),
-                    Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${now.month}.${now.day.toString().padLeft(2, '0')} '
-                            '周${weekdays[now.weekday - 1]}',
-                            style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.8),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 1),
-                          ),
-                          const Spacer(),
-                          Text('每日',
-                              style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 27,
-                                  fontWeight: FontWeight.w900,
-                                  height: 1.1,
-                                  letterSpacing: 3)),
-                          Padding(
-                            padding: const EdgeInsets.only(left: 12),
-                            child: Text('推荐',
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 27,
-                                    fontWeight: FontWeight.w900,
-                                    height: 1.1,
-                                    letterSpacing: 3)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                  colors: variant == 'daily'
+                      ? [Colors.white, const Color(0xFFB7ECE5)]
+                      : [Colors.white, const Color(0xFFB8C3C6)],
+                ).createShader(bounds),
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.5,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
-            // 说明行：与普通歌单卡的两行名称等高，使一排卡片底边齐平。
-            const SizedBox(height: PlaylistCard.coverGap),
-            SizedBox(
-              height: PlaylistCard.titleBlockHeight,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 推荐歌单纵向玻璃横条：封面 + 歌名/副行 + 右侧播放次数。
+  Widget _playlistRow(AppStyle style, Playlist p) {
+    final sp = AppSpacing.of(context);
+    final isDaily = p.id == kDailyRecommendId;
+    return GlassPanel(
+      padding: EdgeInsets.all(sp.inline),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(style.uiRadius),
+        onTap: () => isDaily
+            ? context.push('/daily-recommend')
+            : context.push('/playlist/${p.id}'),
+        child: Row(
+          children: [
+            _playlistCover(style, p, isDaily),
+            SizedBox(width: sp.inline),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('每日更新',
-                      style: TextStyle(
-                          color: style.textPrimary,
-                          fontSize: 12.5,
-                          height: 1.3)),
-                  Text('为你挑的专属好歌',
+                  Text(p.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          color: style.textSecondary,
-                          fontSize: 11,
-                          height: 1.3)),
+                          color: style.textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600)),
+                  SizedBox(height: AppSpacing.xxs),
+                  Text(isDaily ? '每日更新 · 专属好歌' : '${p.trackCount} 首',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: style.textSecondary, fontSize: 12)),
                 ],
               ),
+            ),
+            if (p.playCount > 0) ...[
+              SizedBox(width: AppSpacing.md),
+              Text(fmtCount(p.playCount),
+                  style:
+                      TextStyle(color: style.textSecondary, fontSize: 13)),
+            ],
+            SizedBox(width: AppSpacing.md),
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: style.surface,
+                border: Border.all(color: style.surfaceBorder, width: 0.5),
+              ),
+              child: Icon(Icons.play_arrow,
+                  size: 18, color: style.textPrimary),
             ),
           ],
         ),
@@ -733,131 +749,141 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     );
   }
 
-  /// 新歌速递：横向卡片，封面 + 歌名 + 歌手 + 单曲播放按钮。
+  Widget _playlistCover(AppStyle style, Playlist p, bool isDaily) {
+    if (isDaily) {
+      final deep = Color.lerp(style.accent, Colors.black, 0.42)!;
+      return Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AMTokens.radiusArt),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [style.accent, deep],
+          ),
+        ),
+        alignment: Alignment.center,
+        child: const Text('每日\n推荐',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800, height: 1.1)),
+      );
+    }
+    return CoverImage(
+        url: p.coverImgUrl,
+        size: 56,
+        radius: BorderRadius.circular(AMTokens.radiusArt));
+  }
+
+  /// 热门歌曲：单一玻璃卡内纵向歌曲行，序号 + 封面 + 歌名 + 歌手 + 收藏爱心，条目细分隔。
   Widget _buildNewSongsSection(AppStyle style) {
     if (_newSongs.isEmpty) return const SizedBox.shrink();
     final sp = AppSpacing.of(context);
-    // 卡片高 = 上下内边距 × 2 + 封面 52，与容器高度严格相等（不留死白）。
-    final pad = sp.inline;
+    final liked = ref.watch(likedSongsProvider);
+    final shown = _newSongs.take(6).toList();
     return AppSection(
-      title: '新歌速递',
-      child: AppHorizontalStrip(
-        height: pad * 2 + 52,
-        itemCount: _newSongs.length,
-        itemBuilder: (c, i) {
-          final s = _newSongs[i];
-          return GlassPanel(
-            padding: EdgeInsets.all(pad),
-            child: Row(
-              children: [
-                CoverImage(
-                    url: s.coverUrl,
-                    size: 52,
-                    radius: BorderRadius.circular(pad)),
-                SizedBox(width: sp.inline),
-                SizedBox(
-                  width: 108,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(s.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: style.textPrimary, fontSize: 13)),
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(s.artistName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: style.textSecondary, fontSize: 11)),
-                    ],
+      title: '热门歌曲',
+      child: GlassPanel(
+        padding: EdgeInsets.symmetric(
+            horizontal: sp.inline, vertical: AppSpacing.xxs),
+        child: Column(
+          children: [
+            for (var i = 0; i < shown.length; i++) ...[
+              SongTile(
+                song: shown[i],
+                index: i + 1,
+                showCover: true,
+                onTap: () =>
+                    play.playAndOpen(ref, context, [shown[i]], 0),
+                trailing: IconButton(
+                  onPressed: () => ref
+                      .read(likedSongsProvider.notifier)
+                      .toggle(shown[i]),
+                  icon: Icon(
+                    liked.songs.any((s) => s.id == shown[i].id)
+                        ? Icons.favorite
+                        : Icons.favorite_border,
+                    color: liked.songs.any((s) => s.id == shown[i].id)
+                        ? style.accent
+                        : style.textSecondary,
+                    size: 20,
                   ),
                 ),
-                IconButton(
-                  icon: Icon(Icons.play_circle_fill,
-                      color: style.accent, size: 30),
-                  tooltip: '播放',
-                  onPressed: () => play.playAndOpen(ref, context, [s], 0),
+              ),
+              if (i != shown.length - 1)
+                Padding(
+                  padding: const EdgeInsets.only(left: 26 + 8 + 48 + 8),
+                  child: Container(
+                    height: 0.5,
+                    color: style.surfaceBorder.withValues(alpha: 0.6),
+                  ),
                 ),
-              ],
-            ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 排行榜：小封面卡网格，一行 3 个（窄屏），封面下方标题 + 更新周期。
+  Widget _buildRankingsSection(AppStyle style) {
+    if (_rankings.isEmpty) return const SizedBox.shrink();
+    final sp = AppSpacing.of(context);
+    const cols = 3;
+    final shown = _rankings.take(9).toList();
+    return AppSection(
+      title: '排行榜',
+      child: LayoutBuilder(
+        builder: (context, cons) {
+          final cardW = (cons.maxWidth - sp.inline * (cols - 1)) / cols;
+          return Wrap(
+            spacing: sp.inline,
+            runSpacing: sp.block,
+            children: [
+              for (final r in shown) _rankCard(style, r, cardW),
+            ],
           );
         },
       ),
     );
   }
 
-  /// 排行榜：全部展示（官方榜优先）；列数与间距随断点自适应。
-  Widget _buildRankingsSection(AppStyle style) {
-    final shown = _rankings;
-    final sp = AppSpacing.of(context);
-    return AppSection(
-      title: '排行榜',
-      child: LayoutBuilder(builder: (context, constraints) {
-        // 列数走全应用共用的断点推导，卡片正好填满列宽，右侧不剩空档。
-        // minCard 150：主流手机（360+ 宽）双排、320 老设备单排兜底。
-        final columns = sp.gridColumns(constraints.maxWidth, minCard: 150);
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          padding: EdgeInsets.zero,
-          clipBehavior: Clip.none,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            // 行高 = 封面 44 + 上下留白 8，网格更紧凑。
-            mainAxisExtent: 60,
-            // 两个方向的单元格间距统一取 inline，避免网格内出现两种节奏。
-            crossAxisSpacing: sp.inline,
-            mainAxisSpacing: sp.inline,
-          ),
-          itemCount: shown.length,
-          itemBuilder: (c, i) {
-            final r = shown[i];
-            return GlassPanel(
-              radius: BorderRadius.circular(style.uiRadius),
-              child: InkWell(
-                onTap: () => context.push('/playlist/${r.id}'),
-                borderRadius: BorderRadius.circular(style.uiRadius),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: sp.inline),
-                  child: Row(
-                    children: [
-                      CoverImage(
-                          url: r.coverImgUrl,
-                          size: 44,
-                          radius: BorderRadius.circular(sp.inline)),
-                      SizedBox(width: sp.inline),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(r.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    color: style.textPrimary,
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600)),
-                            const SizedBox(height: AppSpacing.xxs),
-                            Text(r.updateFrequency,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    color: style.textSecondary, fontSize: 11)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+  Widget _rankCard(AppStyle style, Ranking r, double w) {
+    return SizedBox(
+      width: w,
+      child: InkWell(
+        onTap: () => context.push('/playlist/${r.id}'),
+        borderRadius: BorderRadius.circular(AMTokens.radiusArt),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AMTokens.radiusArt),
+              child: SafeNetworkImage(
+                url: r.coverImgUrl,
+                width: w,
+                height: w,
+                fit: BoxFit.cover,
               ),
-            );
-          },
-        );
-      }),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(r.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: style.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600)),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(r.updateFrequency,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    TextStyle(color: style.textSecondary, fontSize: 11)),
+          ],
+        ),
+      ),
     );
   }
 }

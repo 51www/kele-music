@@ -162,7 +162,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   /// 行尾三点菜单：收藏 / 下载 / 下首播放。
   Widget _rowTrailing(Song s, AppStyle style) {
     return PopupMenuButton<_RowAction>(
-      icon: Icon(Icons.more_vert, color: style.textSecondary, size: 20),
+      icon: Icon(Icons.more_vert_outlined, color: style.textSecondary, size: 20),
       padding: EdgeInsets.zero,
       splashRadius: 18,
       color: Color.alphaBlend(style.surface, style.bgBottom),
@@ -174,33 +174,12 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       itemBuilder: (c) => [
         _menuItem(style, Icons.favorite_border, '收藏', _RowAction.favorite),
         _menuItem(style, Icons.download_outlined, '下载', _RowAction.download),
-        _menuItem(style, Icons.library_add_rounded, '添加到歌单',
+        _menuItem(style, Icons.library_add_outlined, '添加到歌单',
             _RowAction.addToPlaylist),
-        _menuItem(style, Icons.add, '下首播放', _RowAction.playNext),
+        _menuItem(style, Icons.add_outlined, '下首播放', _RowAction.playNext),
       ],
     );
   }
-
-  /// 图标按钮（无文字）：用于「随机播放」与「进入多选」。
-  Widget _iconButton({
-    required AppStyle style,
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback? onPressed,
-  }) =>
-      OutlinedButton(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          side: BorderSide(color: style.surfaceBorder),
-          foregroundColor: style.textPrimary,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          minimumSize: const Size(0, 48),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(style.uiRadius),
-          ),
-        ),
-        child: Icon(icon, size: 20),
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -229,7 +208,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                           OutlinedButton.icon(
                             onPressed: _load,
                             icon:
-                                Icon(Icons.refresh, color: style.textSecondary),
+                                Icon(Icons.refresh_outlined, color: style.textSecondary),
                             label: Text('重试',
                                 style: TextStyle(color: style.textSecondary)),
                           ),
@@ -251,174 +230,156 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     final sp = AppSpacing.of(context);
     return CustomScrollView(
       slivers: [
-        // Hero 头：封面作背景 + 压暗渐变，浮动返回/收藏按钮。
+        // 头部：居中方形封面卡 + 标题数据 + 操作行。
         SliverToBoxAdapter(
           child: p == null
               ? const SizedBox(height: 120)
-              : Stack(
+              : Padding(
+                  padding: EdgeInsets.symmetric(horizontal: sp.gutter),
+                  child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    SizedBox(
-                      height: 220,
-                      width: double.infinity,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          SafeNetworkImage(
-                              url: p.coverImgUrl, fit: BoxFit.cover),
-                          DecoratedBox(
-                              decoration: BoxDecoration(gradient: style.scrim)),
-                        ],
-                      ),
+                    // 顶部栏：返回 + 居中标题。
+                    Row(
+                      children: [
+                        IconButton(
+                            icon: Icon(Icons.arrow_back,
+                                color: style.textPrimary),
+                            onPressed: () => context.pop()),
+                        Expanded(
+                          child: Text('歌单',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  color: style.textPrimary,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600)),
+                        ),
+                        const SizedBox(width: 48),
+                      ],
                     ),
-                    Positioned(
-                      top: 4,
-                      left: 4,
-                      right: 4,
-                      child: Row(
-                        children: [
-                          IconButton(
-                              icon: const Icon(Icons.arrow_back,
-                                  color: Colors.white),
-                              onPressed: () => context.pop()),
-                          const Spacer(),
-                          // 收藏按钮：加半透明圆形底座——白色镂空图标直接叠在
-                          // 浅色封面上几乎不可见（曾被视为"没有收藏入口"）。
-                          IconButton(
-                            icon: Icon(
-                                fav ? Icons.bookmark : Icons.bookmark_border,
-                                color: fav ? style.accent : Colors.white),
-                            tooltip: fav ? '取消收藏歌单' : '收藏歌单',
-                            style: IconButton.styleFrom(
-                              backgroundColor:
-                                  Colors.black.withValues(alpha: 0.30),
+                    SizedBox(height: sp.block),
+                    // 方形封面卡；播放入口走下方「播放全部」胶囊，封面上不再叠播放钮。
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: SafeNetworkImage(
+                          url: p.coverImgUrl,
+                          width: 180,
+                          height: 180,
+                          fit: BoxFit.cover),
+                    ),
+                    SizedBox(height: sp.block),
+                    Text(p.name,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: style.textPrimary,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5)),
+                    SizedBox(height: sp.inline),
+                    Text('${fmtCount(p.playCount)} 次播放 · ${p.trackCount} 首',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            color: style.textSecondary, fontSize: 12)),
+                    SizedBox(height: sp.block),
+                    // 操作行：播放全部胶囊 + 收藏圆形钮。
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _busy ? null : () => _playAll(),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: style.accent,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 50),
                             ),
-                            onPressed: () async {
-                              // 云端收藏（/playlist/subscribe）或本机收藏：
-                              // 乐观更新，失败回滚并提示。
-                              final notifier =
-                                  ref.read(favoritePlaylistsProvider.notifier);
-                              final wasFav = notifier.isFavorite(p.id);
-                              try {
-                                await notifier.toggle(p);
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context)
-                                    ..hideCurrentSnackBar()
-                                    ..showSnackBar(SnackBar(
-                                      behavior: SnackBarBehavior.floating,
-                                      duration: const Duration(seconds: 2),
-                                      content: Text(wasFav
-                                          ? '已取消收藏「${p.name}」'
-                                          : (notifier.isLocal
-                                              ? '已收藏到本机'
-                                              : '已收藏，可在「音乐库 · 收藏」查看')),
-                                    ));
-                                }
-                              } catch (e) {
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context)
-                                    ..hideCurrentSnackBar()
-                                    ..showSnackBar(SnackBar(
-                                      behavior: SnackBarBehavior.floating,
-                                      duration: const Duration(seconds: 2),
-                                      content: Text(e is ApiException
-                                          ? e.userMessage
-                                          : '收藏失败，请稍后重试'),
-                                    ));
-                                }
+                            icon: _busy
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2, color: Colors.white))
+                                : const Icon(Icons.play_arrow, size: 20),
+                            label: const Text('播放全部',
+                                style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600)),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        GestureDetector(
+                          onTap: _enterSelect,
+                          child: Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: style.surface,
+                              border: Border.all(
+                                  color: style.surfaceBorder, width: 0.5),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(Icons.checklist_outlined,
+                                color: style.textPrimary, size: 20),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        GestureDetector(
+                          onTap: () async {
+                            final notifier =
+                                ref.read(favoritePlaylistsProvider.notifier);
+                            final wasFav = notifier.isFavorite(p.id);
+                            try {
+                              await notifier.toggle(p);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(SnackBar(
+                                    behavior: SnackBarBehavior.floating,
+                                    duration: const Duration(seconds: 2),
+                                    content: Text(wasFav
+                                        ? '已取消收藏「${p.name}」'
+                                        : (notifier.isLocal
+                                            ? '已收藏到本机'
+                                            : '已收藏，可在「音乐库 · 收藏」查看')),
+                                  ));
                               }
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    // 信息层：封面缩略 + 名称 + 播放量/曲目数。
-                    Positioned(
-                      left: sp.gutter,
-                      right: sp.gutter,
-                      bottom: sp.block,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: SafeNetworkImage(
-                                url: p.coverImgUrl,
-                                width: 88,
-                                height: 88,
-                                fit: BoxFit.cover),
-                          ),
-                          SizedBox(width: sp.block),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(p.name,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 19,
-                                        fontWeight: FontWeight.w800,
-                                        height: 1.3)),
-                                SizedBox(height: sp.inline),
-                                Text(
-                                    '${fmtCount(p.playCount)} 次播放 · ${p.trackCount} 首',
-                                    style: TextStyle(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.75),
-                                        fontSize: 12)),
-                              ],
+                            } catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(SnackBar(
+                                    behavior: SnackBarBehavior.floating,
+                                    duration: const Duration(seconds: 2),
+                                    content: Text(e is ApiException
+                                        ? e.userMessage
+                                        : '收藏失败，请稍后重试'),
+                                  ));
+                              }
+                            }
+                          },
+                          child: Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: style.surface,
+                              border: Border.all(
+                                  color: style.surfaceBorder, width: 0.5),
                             ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                                fav ? Icons.favorite : Icons.favorite_border,
+                                color: fav ? style.accent : style.textPrimary,
+                                size: 22),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ],
-                ),
-        ),
-        // 操作条：播放全部 + 随机播放（纯图标）+ 进入多选。
-        SliverToBoxAdapter(
-          child: Padding(
-            padding:
-                EdgeInsets.fromLTRB(sp.gutter, sp.block, sp.gutter, sp.inline),
-            child: Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _busy ? null : () => _playAll(),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: style.accent,
-                      foregroundColor: style.bgBottom,
-                    ),
-                    icon: _busy
-                        ? SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: style.bgBottom))
-                        : const Icon(Icons.play_arrow, size: 20),
-                    label: const Text('播放全部'),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.md),
-                // 「随机播放」改为纯图标展示。
-                _iconButton(
-                  style: style,
-                  icon: Icons.shuffle,
-                  tooltip: '随机播放',
-                  onPressed: _busy ? null : () => _playAll(shuffle: true),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                // 同级新增：进入多选模式。
-                _iconButton(
-                  style: style,
-                  icon: Icons.checklist,
-                  tooltip: '多选下载',
-                  onPressed: _enterSelect,
-                ),
-              ],
-            ),
-          ),
         ),
         if (_error != null)
           SliverToBoxAdapter(
@@ -470,15 +431,15 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           child: Row(
             children: [
               IconButton(
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                icon: Icon(Icons.arrow_back, color: style.textPrimary),
                 onPressed: _exitSelect,
                 tooltip: '退出选择',
               ),
               Expanded(
                 child: Text(
                   '已选择 ${_selectedIds.length} 项',
-                  style: const TextStyle(
-                      color: Colors.white,
+                  style: TextStyle(
+                      color: style.textPrimary,
                       fontSize: 16,
                       fontWeight: FontWeight.w600),
                 ),

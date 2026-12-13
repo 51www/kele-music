@@ -198,7 +198,7 @@ class _DownloadManagerScreenState extends ConsumerState<DownloadManagerScreen> {
                 borderRadius: BorderRadius.circular(style.uiRadius),
               ),
             ),
-            icon: const Icon(Icons.checklist, size: 20),
+            icon: const Icon(Icons.checklist_outlined, size: 20),
             label: const Text('管理'),
           ),
         ],
@@ -225,7 +225,7 @@ class _DownloadManagerScreenState extends ConsumerState<DownloadManagerScreen> {
           if (hasTasks)
             IconButton(
               onPressed: _enterSelect,
-              icon: Icon(Icons.checklist, color: style.textPrimary),
+              icon: Icon(Icons.checklist_outlined, color: style.textPrimary),
               tooltip: '选择',
             ),
         ],
@@ -288,7 +288,7 @@ class _DownloadManagerScreenState extends ConsumerState<DownloadManagerScreen> {
     final doneBatches =
         batches.where((b) => b.status == BatchStatus.done).toList();
     if (tasks.isEmpty && songs.isEmpty && batches.isEmpty) {
-      return _buildEmpty(style);
+      return _buildEmpty();
     }
     final sp = AppSpacing.of(context);
     final q = ref.watch(queueProvider).valueOrNull;
@@ -536,26 +536,11 @@ class _DownloadManagerScreenState extends ConsumerState<DownloadManagerScreen> {
     return '${(bytes / 1024).toStringAsFixed(0)} KB';
   }
 
-  Widget _buildEmpty(AppStyle style) {
-    final sp = AppSpacing.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.download_done_outlined,
-                size: 56, color: style.textSecondary.withValues(alpha: 0.7)),
-            SizedBox(height: sp.block),
-            Text('暂无下载任务',
-                style: TextStyle(color: style.textPrimary, fontSize: 16)),
-            const SizedBox(height: AppSpacing.micro),
-            Text('在歌单或每日推荐中批量下载后，任务会显示在这里',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: style.textSecondary, fontSize: 12)),
-          ],
-        ),
-      ),
+  Widget _buildEmpty() {
+    return const EmptyState(
+      icon: Icons.download_done_outlined,
+      title: '暂无下载任务',
+      hint: '在歌单或每日推荐中批量下载后，任务会显示在这里',
     );
   }
 

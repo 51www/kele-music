@@ -136,7 +136,7 @@ class _AMGlassState extends State<AMGlass> {
         ? AMTokens.glassShadows(b, hover: hovering)
         : const <BoxShadow>[];
 
-    Widget panel = AnimatedContainer(
+    final glassBody = AnimatedContainer(
       duration: AMTokens.glassDuration(context),
       curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
@@ -148,17 +148,44 @@ class _AMGlassState extends State<AMGlass> {
       child: _inner(),
     );
 
-    panel = ClipRRect(
+    final blurred = blurEnabled
+        ? BackdropFilter(
+            filter: ui.ImageFilter.blur(
+              sigmaX: AMTokens.glassBlur(widget.kind),
+              sigmaY: AMTokens.glassBlur(widget.kind),
+            ),
+            child: glassBody,
+          )
+        : glassBody;
+
+    Widget panel = ClipRRect(
       borderRadius: _radius,
-      child: blurEnabled
-          ? BackdropFilter(
-              filter: ui.ImageFilter.blur(
-                sigmaX: AMTokens.glassBlur(widget.kind),
-                sigmaY: AMTokens.glassBlur(widget.kind),
+      child: Stack(
+        children: [
+          blurred,
+          // 表面顶部内高光：不参与模糊，叠在玻璃最外层，模拟反光。
+          // Positioned.fill 跟随主内容尺寸，不用 expand，避免在 Column
+          // 这类高度无界的父级里被强制成无限高度。
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: _radius,
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      AMTokens.glassHighlight(b),
+                      Colors.transparent,
+                    ],
+                    stops: const [0.0, 0.35],
+                  ),
+                ),
               ),
-              child: panel,
-            )
-          : panel,
+            ),
+          ),
+        ],
+      ),
     );
 
     if (widget.animateAppearance) {

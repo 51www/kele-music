@@ -278,7 +278,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
               onPressed: () => ref
                   .read(songCommentsProvider((widget.songId, _tab)).notifier)
                   .load(),
-              icon: const Icon(Icons.refresh, size: 16),
+              icon: const Icon(Icons.refresh_outlined, size: 16),
               label: const Text('重试'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.white70,

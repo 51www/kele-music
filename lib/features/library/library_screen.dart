@@ -62,12 +62,35 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 children: [
                   Padding(
                     padding: EdgeInsets.only(bottom: sp.block),
-                    child: Text('音乐库',
-                        style: TextStyle(
-                            color: style.textPrimary,
-                            fontSize: AMTokens.displayXL,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: AMTokens.trackingTight)),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text('资料库',
+                              style: TextStyle(
+                                  color: style.textPrimary,
+                                  fontSize: 30,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -1)),
+                        ),
+                        GestureDetector(
+                          onTap: () => context.go('/search'),
+                          behavior: HitTestBehavior.opaque,
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: style.surface,
+                              border: Border.all(
+                                  color: style.surfaceBorder, width: 0.5),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(Icons.search_outlined,
+                                color: style.textPrimary, size: 22),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   Row(
                     children: [
@@ -145,7 +168,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               borderRadius: BorderRadius.circular(style.uiRadius),
             ),
           ),
-          icon: Icon(Icons.add, size: 15, color: style.accent),
+          icon: Icon(Icons.add_outlined, size: 15, color: style.accent),
           label: const Text('新建'),
         ),
       ),
@@ -371,7 +394,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         children: [
           SizedBox(height: sp.section),
           EmptyState(
-              icon: Icons.playlist_add,
+              icon: Icons.playlist_add_outlined,
               title: '还没有创建歌单',
               hint: authed
                   ? '点击右上角「新建」创建，创建的歌单自动同步到你的账号；在歌曲或专辑页可将歌曲加入歌单'
@@ -408,7 +431,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 borderRadius: BorderRadius.circular(style.uiRadius / 2),
                 border: Border.all(color: style.surfaceBorder),
               ),
-              child: Icon(Icons.queue_music, color: style.accent, size: 24),
+              child: Icon(Icons.queue_music_outlined, color: style.accent, size: 24),
             ),
       title: Text(p.name,
           maxLines: 1,
@@ -432,7 +455,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
   Widget _createdMenu(AppStyle style, UserPlaylist p) {
     return PopupMenuButton<_CreatedAction>(
-      icon: Icon(Icons.more_vert, color: style.textSecondary, size: 20),
+      icon: Icon(Icons.more_vert_outlined, color: style.textSecondary, size: 20),
       padding: EdgeInsets.zero,
       splashRadius: 18,
       color: Color.alphaBlend(style.surface, style.bgBottom),

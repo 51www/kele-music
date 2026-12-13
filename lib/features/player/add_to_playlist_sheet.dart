@@ -156,7 +156,7 @@ class _AddToPlaylistSheet extends ConsumerWidget {
                                     border:
                                         Border.all(color: style.surfaceBorder),
                                   ),
-                                  child: Icon(Icons.queue_music,
+                                  child: Icon(Icons.queue_music_outlined,
                                       color: style.accent, size: 20),
                                 ),
                           title: Text(p.name,
@@ -180,7 +180,7 @@ class _AddToPlaylistSheet extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Row(
                   children: [
-                    Icon(Icons.add, size: 21, color: style.accent),
+                    Icon(Icons.add_outlined, size: 21, color: style.accent),
                     const SizedBox(width: 14),
                     Text('新建歌单',
                         style:

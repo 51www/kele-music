@@ -137,8 +137,8 @@ class _AppShellState extends ConsumerState<AppShell> {
           return Scaffold(
             backgroundColor: style.bgTop,
             extendBody: true,
-            body: Container(
-              color: style.bgTop,
+            body: AppBackdrop(
+              style: style,
               child: Padding(
                 padding: EdgeInsets.only(top: macInset),
                 child: Row(
@@ -158,7 +158,15 @@ class _AppShellState extends ConsumerState<AppShell> {
                             onAccount: () => context.go('/profile'),
                           ),
                           if (showLaunchBanner) const _LaunchAutoPlayBar(),
-                          Expanded(child: pageChild!),
+                          Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                  bottom: showBar
+                                      ? 72.0
+                                      : (showPrompt ? 60.0 : 0.0)),
+                              child: pageChild!,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -176,15 +184,27 @@ class _AppShellState extends ConsumerState<AppShell> {
 
         // 移动端：贴底迷你播放器 + 贴底标签栏。外层不再垫不透明底色，
         // 否则会把浮层的背景模糊完全挡住。
+        // extendBody 让 body 延伸到浮层下方，内容区必须按浮层实际高度在底部
+        // 让出空间，否则列表最后一行会被迷你条 / 标签栏压住。
+        const dockHeight = 58.0 + 10.0; // 标签栏高度 + 底部 margin
+        final barHeight = showBar
+            ? 56.0 + 8.0 // 迷你播放条高度 + 上下 margin
+            : (showPrompt ? 54.0 + 8.0 : 0.0); // 续播提示条高度 + 上下 margin
+        final bottomInset = dockHeight + barHeight;
         return Scaffold(
           backgroundColor: style.bgTop,
           extendBody: true,
-          body: Container(
-            color: style.bgTop,
+          body: AppBackdrop(
+            style: style,
             child: Column(
               children: [
                 if (showLaunchBanner) const _LaunchAutoPlayBar(),
-                Expanded(child: pageChild!),
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: bottomInset),
+                    child: pageChild!,
+                  ),
+                ),
               ],
             ),
           ),
@@ -269,7 +289,7 @@ class _NavDock extends ConsumerWidget {
   });
 
   static const _items = [
-    (Icons.home_outlined, Icons.home_rounded, '现在听'),
+    (Icons.headphones_outlined, Icons.headphones_rounded, '现在听'),
     (Icons.search_outlined, Icons.search_rounded, '搜索'),
     (Icons.library_music_outlined, Icons.library_music_rounded, '资料库'),
     (Icons.person_outline, Icons.person_rounded, '我的'),
@@ -279,11 +299,12 @@ class _NavDock extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final style = kStyles[ref.watch(styleIndexProvider)];
     return AMGlass(
-      kind: AMGlassKind.bar,
+      kind: AMGlassKind.card,
       intensity: intensity,
-      edges: const {AMGlassEdge.top},
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      borderRadius: BorderRadius.circular(29),
       child: SizedBox(
-        height: 49,
+        height: 58,
         child: Row(
           children: [
             for (final (i, it) in _items.indexed)
@@ -335,23 +356,13 @@ class _NavItem extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // 结构红指示条：只在当前标签出现，编码「当前所在」。
-            Container(
-              width: 24,
-              height: AMTokens.signalIndicator,
-              decoration: BoxDecoration(
-                color: selected ? AMTokens.signal : Colors.transparent,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 3),
             Icon(selected ? activeIcon : icon, color: fg, size: 24),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(label,
                 maxLines: 1,
                 style: TextStyle(
                     color: fg,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
           ],
         ),
@@ -375,7 +386,7 @@ class _Sidebar extends ConsumerWidget {
   });
 
   static const _items = [
-    (Icons.home_outlined, Icons.home_rounded, '现在听'),
+    (Icons.headphones_outlined, Icons.headphones_rounded, '现在听'),
     (Icons.search_outlined, Icons.search_rounded, '搜索'),
     (Icons.library_music_outlined, Icons.library_music_rounded, '资料库'),
     (Icons.person_outline, Icons.person_rounded, '我的'),
@@ -417,7 +428,7 @@ class _Sidebar extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
               child: Row(
                 children: [
-                  Icon(Icons.music_note, color: style.accent, size: 18),
+                  Icon(Icons.music_note_outlined, color: style.accent, size: 18),
                   const SizedBox(width: 10),
                   Text('可乐音乐',
                       style: TextStyle(
@@ -490,7 +501,7 @@ class _SidebarPlaylists extends ConsumerWidget {
                         const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
                     child: Row(
                       children: [
-                        Icon(Icons.queue_music,
+                        Icon(Icons.queue_music_outlined,
                             size: 16, color: style.textSecondary),
                         const SizedBox(width: 12),
                         Expanded(
@@ -689,7 +700,7 @@ class _ResumePromptBar extends ConsumerWidget {
                   width: z,
                   height: z,
                   color: style.surfaceBorder,
-                  child: Icon(Icons.music_note,
+                  child: Icon(Icons.music_note_outlined,
                       size: z * 0.5, color: style.textSecondary)),
         );
 
@@ -772,10 +783,11 @@ class _ResumePromptBar extends ConsumerWidget {
         behavior: HitTestBehavior.opaque,
         onTap: resume,
         child: AMGlass(
-          kind: AMGlassKind.bar,
+          kind: wide ? AMGlassKind.bar : AMGlassKind.card,
           intensity: intensity,
-          edges: const {AMGlassEdge.top},
-          padding: EdgeInsets.symmetric(horizontal: wide ? 20 : 16),
+          edges: wide ? const {AMGlassEdge.top} : null,
+          margin: wide ? null : const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          padding: EdgeInsets.symmetric(horizontal: wide ? 20 : 14),
           child: SizedBox(
             height: wide ? 60 : 54,
             child: content,
@@ -830,7 +842,7 @@ class NowPlayingBar extends ConsumerWidget {
                   width: z,
                   height: z,
                   color: style.surfaceBorder,
-                  child: Icon(Icons.music_note,
+                  child: Icon(Icons.music_note_outlined,
                       size: z * 0.45, color: style.textSecondary)),
         );
 
@@ -922,9 +934,12 @@ class NowPlayingBar extends ConsumerWidget {
         ]);
 
     return AMGlass(
-      kind: AMGlassKind.bar,
+      kind: wide ? AMGlassKind.bar : AMGlassKind.card,
       intensity: intensity,
-      edges: const {AMGlassEdge.top},
+      edges: wide ? const {AMGlassEdge.top} : null,
+      margin: wide
+          ? null
+          : const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: SizedBox(
         height: wide ? 72 : 56,
         child: wide
@@ -976,7 +991,7 @@ class NowPlayingBar extends ConsumerWidget {
                       children: [
                         IconButton(
                           visualDensity: VisualDensity.compact,
-                          icon: Icon(Icons.queue_music,
+                          icon: Icon(Icons.queue_music_outlined,
                               color: style.textSecondary, size: 20),
                           tooltip: '播放队列',
                           onPressed: () => context.push('/queue'),
@@ -988,7 +1003,7 @@ class NowPlayingBar extends ConsumerWidget {
                 ),
               ])
             : Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: open,

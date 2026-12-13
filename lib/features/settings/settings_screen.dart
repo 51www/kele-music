@@ -92,12 +92,6 @@ class SettingsScreen extends ConsumerWidget {
                           onSelected: settingsNotifier.setDownloadLevel,
                           showDivider: true,
                         ),
-                        // 播放页视觉：黑胶动效（默认）/ 经典静态，即时生效并持久化。
-                        _VisualTile(
-                          style: style,
-                          current: settings.nowPlayingVisual,
-                          onSelected: settingsNotifier.setNowPlayingVisual,
-                        ),
                         // 说明：打开后每次**冷启动**都会出声——断点在 6 小时内
                         // 续播，否则播今日推荐。无法区分「点图标打开」与
                         // 「小布打开」，故只能整类冷启动生效。
@@ -155,7 +149,7 @@ class SettingsScreen extends ConsumerWidget {
                         // 语言：真实 i18n 未接入，English 置灰诚实展示。
                         Row(
                           children: [
-                            Icon(Icons.translate_rounded,
+                            Icon(Icons.translate_outlined,
                                 size: 19, color: style.textPrimary),
                             const SizedBox(width: 12),
                             Expanded(
@@ -191,7 +185,7 @@ class SettingsScreen extends ConsumerWidget {
                       children: [
                         _ActionTile(
                           style: style,
-                          icon: Icons.manage_search_rounded,
+                          icon: Icons.manage_search_outlined,
                           title: '清除搜索历史',
                           subtitle: '删除本机保存的搜索关键词',
                           confirm: '确定清除全部搜索历史？',
@@ -200,7 +194,7 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                         _ActionTile(
                           style: style,
-                          icon: Icons.history_rounded,
+                          icon: Icons.history_outlined,
                           title: '清除播放历史',
                           subtitle: '删除本机保存的播放记录（最多 100 条）',
                           confirm: '确定清除全部播放历史？',
@@ -209,7 +203,7 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                         _ActionTile(
                           style: style,
-                          icon: Icons.insights_rounded,
+                          icon: Icons.insights_outlined,
                           title: '清除收听统计',
                           subtitle: '删除本机累计的收听时长与每日明细',
                           confirm: '确定清除全部收听统计？',
@@ -218,7 +212,7 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                         _ActionTile(
                           style: style,
-                          icon: Icons.ios_share_rounded,
+                          icon: Icons.ios_share_outlined,
                           title: '导出备份',
                           subtitle: '把设置、历史、统计与登录状态打包成备份文件',
                           confirm: '',
@@ -227,7 +221,7 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                         _ActionTile(
                           style: style,
-                          icon: Icons.restore_rounded,
+                          icon: Icons.restore_outlined,
                           title: '导入备份',
                           subtitle: '从备份文件恢复数据，用于换机迁移',
                           confirm: '',
@@ -260,7 +254,7 @@ class SettingsScreen extends ConsumerWidget {
                         if (AppConfig.instance.rawUrl.isNotEmpty)
                           _ActionTile(
                             style: style,
-                            icon: Icons.restore_rounded,
+                            icon: Icons.restore_outlined,
                             title: kBaseUrl.isNotEmpty ? '恢复默认地址' : '清除已配置地址',
                             subtitle: kBaseUrl.isNotEmpty
                                 ? kBaseUrl
@@ -426,7 +420,6 @@ class SettingsScreen extends ConsumerWidget {
     kStyleIndexKey: '主题风格',
     kPlayQualityKey: '在线播放音质',
     kDownloadQualityKey: '下载音质',
-    kNowPlayingVisualKey: '播放页视觉',
     kPlayModeKey: '播放模式',
     kSearchHistoryKey: '搜索历史',
     kHistoryKey: '播放历史',
@@ -889,7 +882,7 @@ class _AccountEntry extends ConsumerWidget {
                         ? style.accent.withValues(alpha: 0.75)
                         : style.surfaceBorder),
               ),
-              child: Icon(Icons.music_note_rounded,
+              child: Icon(Icons.music_note_outlined,
                   size: 16,
                   color: authed ? style.accent : style.textSecondary),
             ),
@@ -1080,77 +1073,6 @@ class _QualitySheet extends StatelessWidget {
   }
 }
 
-/// 播放页视觉设置行：点击弹出模式选择弹层（黑胶动效 / 经典静态）。
-class _VisualTile extends StatelessWidget {
-  final AppStyle style;
-  final String current;
-  final ValueChanged<String> onSelected;
-  const _VisualTile({
-    required this.style,
-    required this.current,
-    required this.onSelected,
-  });
-
-  String _labelOf(String visual) {
-    final i = kNowPlayingVisuals.indexOf(visual);
-    return i >= 0 ? kNowPlayingVisualLabels[i].$1 : visual;
-  }
-
-  Future<void> _pick(BuildContext context) async {
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _VisualSheet(style: style, current: current),
-    );
-    if (selected != null) onSelected(selected);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(style.uiRadius),
-      onTap: () => _pick(context),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('播放页视觉',
-                      style: TextStyle(
-                          color: style.textPrimary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 2),
-                  Text('唱片呈现与播放动效，返回播放页即可生效',
-                      style: TextStyle(
-                          color: style.textSecondary, fontSize: 11.5)),
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: style.accent.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: style.accent.withValues(alpha: 0.5)),
-              ),
-              child: Text(_labelOf(current),
-                  style: TextStyle(
-                      color: style.accent,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700)),
-            ),
-            Icon(Icons.chevron_right, size: 18, color: style.textSecondary),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// 打开应用时自动播放：冷启动自动出声（新鲜断点续播，否则播今日推荐）。
 /// 整行可点，右侧为开关；不立即触发播放，只影响下一次冷启动。
 class _AutoPlayTile extends StatelessWidget {
@@ -1201,74 +1123,6 @@ class _AutoPlayTile extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// 播放页视觉选择弹层：单选列表，当前模式带 accent 勾选。
-class _VisualSheet extends StatelessWidget {
-  final AppStyle style;
-  final String current;
-  const _VisualSheet({required this.style, required this.current});
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        decoration: BoxDecoration(
-          // 半透明 surface 叠 55% 黑：低透明度主题（如柔焦）下压得住背景内容。
-          color: Color.alphaBlend(style.surface, const Color(0x8C000000)),
-          borderRadius: BorderRadius.circular(style.uiRadius + 8),
-          border: Border.all(color: style.surfaceBorder),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text('播放页视觉',
-                  style: TextStyle(
-                      color: style.textPrimary,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700)),
-            ),
-            for (final (i, visual) in kNowPlayingVisuals.indexed)
-              InkWell(
-                borderRadius: BorderRadius.circular(style.uiRadius),
-                onTap: () => Navigator.of(context).pop(visual),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
-                  child: Row(
-                    children: [
-                      Text(kNowPlayingVisualLabels[i].$1,
-                          style: TextStyle(
-                              color: visual == current
-                                  ? style.accent
-                                  : style.textPrimary,
-                              fontSize: 14,
-                              fontWeight: visual == current
-                                  ? FontWeight.w700
-                                  : FontWeight.w400)),
-                      const SizedBox(width: 10),
-                      Text(kNowPlayingVisualLabels[i].$2,
-                          style: TextStyle(
-                              color: style.textSecondary, fontSize: 11.5)),
-                      const Spacer(),
-                      if (visual == current)
-                        Icon(Icons.check_rounded,
-                            size: 18, color: style.accent),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1563,7 +1417,7 @@ class _UpdateTileState extends State<_UpdateTile> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
-            Icon(Icons.system_update_alt_rounded,
+            Icon(Icons.system_update_alt_outlined,
                 size: 20, color: style.textPrimary),
             const SizedBox(width: 12),
             Expanded(

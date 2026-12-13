@@ -72,18 +72,6 @@ const List<(String, String)> kQualityLabels = [
 const String kPlayQualityKey = 'ncm_play_quality';
 const String kDownloadQualityKey = 'ncm_download_quality';
 
-// 播放页视觉模式：两项设置与持久化键、枚举值、顺序均保持不变，
-// 仅呈现改为 Apple Music 的静态封面 / 轻微取色氛围封面。
-const String kNowPlayingVisualKey = 'ncm_now_playing_visual';
-const String kVisualVinylWave = 'vinylWave';
-const String kVisualClassic = 'classic';
-const List<String> kNowPlayingVisuals = [kVisualVinylWave, kVisualClassic];
-// 与 kNowPlayingVisuals 一一对应的展示文案（名称, 描述）。
-const List<(String, String)> kNowPlayingVisualLabels = [
-  ('标准封面', '静态专辑封面'),
-  ('氛围封面', '静态封面 + 轻微取色光晕'),
-];
-
 /// 二维码本地有效时长（毫秒）。平台 qr/key 默认 TTL 约 180s，
 /// 客户端再叠加一道本地超时兜底：到点无论服务端是否返回 800 都强制失效。
 const int kQrValidityMs = 180000; // 3 分钟

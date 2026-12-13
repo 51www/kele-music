@@ -393,3 +393,148 @@ class UserProfile {
 
   bool get isEmpty => userId == 0 && nickname.isEmpty;
 }
+
+/// 播客（网易云「电台」，/dj/* 系列接口）。
+/// 注意：这是公开收听内容，与「创作者工作台」的 voicelist 不是一回事。
+class Podcast {
+  final int id;
+  final String name;
+  final String coverUrl;
+  final String description;
+  final String djName;
+  final String djAvatar;
+  final int programCount;
+  final int subCount;
+  final int playCount;
+  final String? rcmdText;
+
+  const Podcast({
+    required this.id,
+    required this.name,
+    required this.coverUrl,
+    this.description = '',
+    this.djName = '',
+    this.djAvatar = '',
+    this.programCount = 0,
+    this.subCount = 0,
+    this.playCount = 0,
+    this.rcmdText,
+  });
+
+  /// 兼容三种来源：/dj/hot、/dj/recommend、/cloudsearch type=1009。
+  factory Podcast.fromJson(Map<String, dynamic> j) {
+    final dj = j['dj'] as Map<String, dynamic>? ?? <String, dynamic>{};
+    return Podcast(
+      id: j['id'] ?? 0,
+      name: (j['name'] ?? '').toString(),
+      coverUrl: (j['picUrl'] ?? j['coverUrl'] ?? j['coverImgUrl'] ?? '')
+          .toString(),
+      description: (j['desc'] ?? j['description'] ?? '').toString(),
+      djName: (dj['nickname'] ?? j['djName'] ?? '').toString(),
+      djAvatar: (dj['avatarUrl'] ?? '').toString(),
+      programCount: j['programCount'] ?? 0,
+      subCount: j['subCount'] ?? j['subscriberCount'] ?? 0,
+      playCount: j['playCount'] ?? 0,
+      rcmdText: (j['rcmdtext'] ?? j['rcmdText'])?.toString(),
+    );
+  }
+
+  /// 播客卡副行：主播 · N 期。
+  String get subtitle {
+    final parts = <String>[
+      if (djName.isNotEmpty) djName,
+      if (programCount > 0) '$programCount 期',
+    ];
+    return parts.join(' · ');
+  }
+}
+
+/// 播客详情（/dj/detail）：播客元信息 + 当前账号是否已订阅。
+class PodcastDetail {
+  final Podcast podcast;
+  final bool subed;
+  const PodcastDetail({required this.podcast, this.subed = false});
+
+  factory PodcastDetail.fromJson(Map<String, dynamic> j) => PodcastDetail(
+        podcast: Podcast.fromJson(j),
+        subed: j['subed'] == true,
+      );
+}
+
+/// 播客单集（/dj/program 的 programs[]，本质是「电台节目」）。
+///
+/// 两个 id 必须区分：
+/// - [programId] 只用于节目维度（详情、评论）；
+/// - [mainSongId] 是 /song/url 的入参与播放队列主键。
+/// 节目自带 mp3Url 已失效，不能用来播放。
+class Episode {
+  final int programId;
+  final int mainSongId;
+  final int podcastId;
+  final String podcastName;
+  final String name;
+  final String coverUrl;
+  final int duration; // 毫秒
+  final int createTime; // 毫秒
+  final int listenerCount;
+
+  const Episode({
+    required this.programId,
+    required this.mainSongId,
+    required this.podcastId,
+    required this.podcastName,
+    required this.name,
+    required this.coverUrl,
+    required this.duration,
+    required this.createTime,
+    this.listenerCount = 0,
+  });
+
+  factory Episode.fromJson(Map<String, dynamic> j,
+      {int fallbackPodcastId = 0, String fallbackPodcastName = ''}) {
+    final song = j['mainSong'] as Map<String, dynamic>? ??
+        <String, dynamic>{};
+    final radio = j['radio'] as Map<String, dynamic>? ?? <String, dynamic>{};
+    final album = song['album'] as Map<String, dynamic>? ?? <String, dynamic>{};
+    return Episode(
+      programId: j['id'] ?? j['programId'] ?? 0,
+      mainSongId: song['id'] ?? j['mainTrackId'] ?? 0,
+      podcastId: radio['id'] ?? fallbackPodcastId,
+      podcastName:
+          (radio['name'] ?? fallbackPodcastName).toString(),
+      name: (j['name'] ?? song['name'] ?? '').toString(),
+      coverUrl: (j['coverUrl'] ??
+              j['blurCoverUrl'] ??
+              album['picUrl'] ??
+              radio['picUrl'] ??
+              '')
+          .toString(),
+      duration: j['duration'] ?? song['duration'] ?? 0,
+      createTime: j['createTime'] ?? 0,
+      listenerCount: j['listenerCount'] ?? 0,
+    );
+  }
+
+  /// 播放队列适配：节目转成 Song，直接复用现有播放内核。
+  /// album.id 取负的 podcastId，与真实专辑 id 空间天然隔离。
+  Song toSong() => Song(
+        id: mainSongId,
+        name: name,
+        artists: [
+          Artist(id: 0, name: podcastName.isEmpty ? '播客' : podcastName)
+        ],
+        album: Album(
+            id: -podcastId,
+            name: podcastName.isEmpty ? '播客' : podcastName,
+            picUrl: coverUrl),
+        duration: duration,
+        fee: 0,
+      );
+}
+
+/// 一页节目（/dj/program）：总数用于判断是否还有更多。
+class EpisodePage {
+  final int total;
+  final List<Episode> episodes;
+  const EpisodePage({this.total = 0, this.episodes = const []});
+}

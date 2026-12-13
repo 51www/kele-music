@@ -68,7 +68,7 @@ class HistoryScreen extends ConsumerWidget {
                 Expanded(
                   child: songs.isEmpty
                       ? EmptyState(
-                          icon: Icons.history,
+                          icon: Icons.history_outlined,
                           title: '还没有播放记录',
                           hint: '播放过的歌曲会自动出现在这里',
                         )

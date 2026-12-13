@@ -22,14 +22,14 @@ class LyricsView extends ConsumerStatefulWidget {
 }
 
 class _LyricsViewState extends ConsumerState<LyricsView> {
-  // 字号 tokens：当前行 30 粗体，其余 24；翻译 12。
-  static const double _activeSize = 30;
-  static const double _idleSize = 24;
-  static const double _transSize = 12;
+  // 字号 tokens：当前行 20 粗体，其余 16；翻译 11。整体收小，贴合页面字号节奏。
+  static const double _activeSize = 20;
+  static const double _idleSize = 16;
+  static const double _transSize = 11;
   // 字距 tokens：渲染与测量必须共用同一组值，否则长句换行数会预测失准。
   static const double _activeTracking = -0.2;
   static const double _idleTracking = 0;
-  // 行内垂直呼吸空间（上下各 6）。
+  // 行内垂直呼吸空间：与渲染 Padding(vertical: 6) 上下合计一致。
   static const double _lineGap = 12;
 
   final ScrollController _sc = ScrollController();
@@ -92,7 +92,10 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
     for (final line in data.lines) {
       offs.add(acc);
       final trans = data.transFor(line.time);
-      final h = mainH(line.text) + (trans != null ? transH(trans) + 5 : 0) + _lineGap;
+      // 行高 = 主歌词 + 译文 + 行内上下内边距（vertical 10×2），与渲染口径一致。
+      final h = mainH(line.text) +
+          (trans != null ? transH(trans) + 5 : 0) +
+          _lineGap;
       hs.add(h);
       acc += h;
     }
@@ -110,7 +113,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
     final tp = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
-      textAlign: TextAlign.center,
+      textAlign: TextAlign.left,
       textScaler: textScaler,
     )..layout(maxWidth: maxWidth);
     final h = tp.height;
@@ -163,7 +166,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
       error: (e, _) => Center(
         child: TextButton.icon(
           onPressed: () => ref.invalidate(lyricProvider(widget.songId)),
-          icon: Icon(Icons.refresh,
+          icon: Icon(Icons.refresh_outlined,
               color: widget.style.textSecondary, size: 18),
           label: Text('歌词加载失败，点击重试',
               style: TextStyle(
@@ -228,11 +231,11 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                     child: Padding(
                       // 左右 24 与测量宽度（maxWidth - 48）对应，长句换行不溢出。
                       padding: const EdgeInsets.symmetric(
-                          vertical: 10, horizontal: 24),
+                          vertical: 6, horizontal: 24),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
-                        // 水平居中：歌词在屏幕中左右居中显示。
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                        // 左对齐：歌词贴左侧栅格起排，与页面整体排版一致。
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // 当前行：主色大字，其余行退后；无发光阴影。
                           AnimatedDefaultTextStyle(
@@ -255,7 +258,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                                   : _idleTracking,
                             ),
                             child: Text(line.text,
-                                textAlign: TextAlign.center),
+                                textAlign: TextAlign.left),
                           ),
                           if (trans != null)
                             AnimatedDefaultTextStyle(
@@ -272,7 +275,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                                 height: 1.35,
                               ),
                               child: Text(trans,
-                                  textAlign: TextAlign.center),
+                                  textAlign: TextAlign.left),
                             ),
                         ],
                       ),

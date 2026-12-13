@@ -29,7 +29,6 @@ const List<String> kBackupKeys = [
   kStyleIndexKey,
   kPlayQualityKey,
   kDownloadQualityKey,
-  kNowPlayingVisualKey,
   kPlayModeKey,
   kSearchHistoryKey,
   kHistoryKey,

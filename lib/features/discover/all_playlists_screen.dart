@@ -209,7 +209,7 @@ class _AllPlaylistsScreenState extends ConsumerState<AllPlaylistsScreen> {
             SizedBox(height: AppSpacing.of(context).block),
             OutlinedButton.icon(
               onPressed: _load,
-              icon: Icon(Icons.refresh, color: style.textSecondary),
+              icon: Icon(Icons.refresh_outlined, color: style.textSecondary),
               label: Text('重试', style: TextStyle(color: style.textSecondary)),
             ),
           ],

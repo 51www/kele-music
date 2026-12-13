@@ -143,7 +143,7 @@ class _DailyRecommendScreenState extends ConsumerState<DailyRecommendScreen> {
   /// 行尾三点菜单：收藏 / 下载 / 添加到歌单 / 下首播放（与专辑详情页一致）。
   Widget _rowTrailing(Song s, AppStyle style) {
     return PopupMenuButton<_RowAction>(
-      icon: Icon(Icons.more_vert, color: style.textSecondary, size: 20),
+      icon: Icon(Icons.more_vert_outlined, color: style.textSecondary, size: 20),
       padding: EdgeInsets.zero,
       splashRadius: 18,
       color: Color.alphaBlend(style.surface, style.bgBottom),
@@ -155,9 +155,9 @@ class _DailyRecommendScreenState extends ConsumerState<DailyRecommendScreen> {
       itemBuilder: (c) => [
         _menuItem(style, Icons.favorite_border, '收藏', _RowAction.favorite),
         _menuItem(style, Icons.download_outlined, '下载', _RowAction.download),
-        _menuItem(style, Icons.library_add_rounded, '添加到歌单',
+        _menuItem(style, Icons.library_add_outlined, '添加到歌单',
             _RowAction.addToPlaylist),
-        _menuItem(style, Icons.add, '下首播放', _RowAction.playNext),
+        _menuItem(style, Icons.add_outlined, '下首播放', _RowAction.playNext),
       ],
     );
   }
@@ -285,6 +285,7 @@ class _DailyRecommendScreenState extends ConsumerState<DailyRecommendScreen> {
       body: Container(
         decoration: BoxDecoration(gradient: style.backgroundGradient),
         child: SafeArea(
+          bottom: false,
           child: _selectMode
               ? AppContentColumn(child: _buildSelectMode(style))
               : AppContentColumn(child: _buildContent(style, loggedIn)),
@@ -310,7 +311,7 @@ class _DailyRecommendScreenState extends ConsumerState<DailyRecommendScreen> {
             SizedBox(height: sp.block),
             OutlinedButton.icon(
               onPressed: _load,
-              icon: Icon(Icons.refresh, color: style.textSecondary),
+              icon: Icon(Icons.refresh_outlined, color: style.textSecondary),
               label: Text('重试',
                   style: TextStyle(color: style.textSecondary)),
             ),
@@ -358,14 +359,14 @@ class _DailyRecommendScreenState extends ConsumerState<DailyRecommendScreen> {
                 const SizedBox(width: AppSpacing.md),
                 _iconButton(
                   style: style,
-                  icon: Icons.shuffle,
+                  icon: Icons.shuffle_outlined,
                   tooltip: '随机播放',
                   onPressed: _busy ? null : () => _playAll(shuffle: true),
                 ),
                 const SizedBox(width: AppSpacing.md),
                 _iconButton(
                   style: style,
-                  icon: Icons.checklist,
+                  icon: Icons.checklist_outlined,
                   tooltip: '多选下载',
                   onPressed: _enterSelect,
                 ),
@@ -410,75 +411,52 @@ class _DailyRecommendScreenState extends ConsumerState<DailyRecommendScreen> {
     );
   }
 
-  /// Hero 头：以推荐列表首首歌的专辑封面为背景 + 压暗渐变，
-  /// 左上浮动返回按钮，底部信息层放 88x88 封面缩略 + 标题 + 曲目数。
-  /// 封面加载失败由 SafeNetworkImage 统一兜底为本地占位图（与专辑页一致）。
+  /// 头部：居中方形封面卡 + 标题数据，与歌单详情页同一版式。
   Widget _buildHero(AppStyle style) {
     final sp = AppSpacing.of(context);
     final cover = _songs.first.coverUrl;
     final now = DateTime.now();
-    return Stack(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        SizedBox(
-          height: 220,
-          width: double.infinity,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              SafeNetworkImage(url: cover, fit: BoxFit.cover),
-              DecoratedBox(
-                  decoration: BoxDecoration(gradient: style.scrim)),
-            ],
-          ),
+        Row(
+          children: [
+            IconButton(
+              icon: Icon(Icons.arrow_back, color: style.textPrimary),
+              onPressed: () => context.pop(),
+            ),
+            Expanded(
+              child: Text('每日推荐',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      color: style.textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600)),
+            ),
+            const SizedBox(width: 48),
+          ],
         ),
-        Positioned(
-          top: 4,
-          left: 4,
-          child: IconButton(
-            icon: const Icon(Icons.arrow_back, color: Colors.white),
-            onPressed: () => context.pop(),
-          ),
+        SizedBox(height: sp.block),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: SafeNetworkImage(
+              url: cover, width: 180, height: 180, fit: BoxFit.cover),
         ),
-        // 信息层：封面缩略 + 标题 + 曲目数/更新日期。
-        Positioned(
-          left: sp.gutter,
-          right: sp.gutter,
-          bottom: sp.block,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SafeNetworkImage(
-                    url: cover,
-                    width: 88,
-                    height: 88,
-                    fit: BoxFit.cover),
-              ),
-              SizedBox(width: sp.block),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('每日推荐',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                            height: 1.3)),
-                    SizedBox(height: sp.inline),
-                    Text(
-                        '${_songs.length} 首 · ${now.month}月${now.day}日更新',
-                        style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.75),
-                            fontSize: 12)),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        SizedBox(height: sp.block),
+        Text('每日推荐',
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                color: style.textPrimary,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5)),
+        SizedBox(height: sp.inline),
+        Text(
+          '${_songs.length} 首 · ${now.month}月${now.day}日更新',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: style.textSecondary, fontSize: 12),
         ),
       ],
     );

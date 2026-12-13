@@ -21,7 +21,7 @@ class ThirdPartyAccount {
 
 const List<ThirdPartyAccount> kThirdPartyAccounts = [
   ThirdPartyAccount(
-      id: 'netease', name: '网易云音乐', icon: Icons.music_note_rounded),
+      id: 'netease', name: '网易云音乐', icon: Icons.music_note_outlined),
 ];
 
 /// 账号管理：第三方账号的绑定与解绑。

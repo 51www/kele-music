@@ -111,6 +111,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // 返回箭头。
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => context.go('/'),
+                        icon: Icon(Icons.chevron_left,
+                            color: style.textPrimary, size: 26),
+                        tooltip: '返回',
+                      ),
+                    ],
+                  ),
                   // 搜索框。
                   TextField(
                     controller: _ctrl,
@@ -120,10 +131,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     textInputAction: TextInputAction.search,
                     onSubmitted: (_) => _doSearch(),
                     decoration: InputDecoration(
-                      hintText: '搜索歌曲 / 歌手 / 歌单',
+                      hintText: '搜索歌曲 / 歌手 / 专辑',
                       hintStyle: TextStyle(color: style.textSecondary),
                       prefixIcon:
-                          Icon(Icons.search, color: style.textSecondary),
+                          Icon(Icons.search_outlined, color: style.textSecondary),
                       suffixIcon: _query.isNotEmpty
                           ? IconButton(
                               icon: Icon(Icons.close,
@@ -132,15 +143,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             )
                           : null,
                       filled: true,
-                      // Apple Music 搜索框：中性灰底、10pt 圆角、无描边。
-                      fillColor: style.textSecondary.withValues(alpha: 0.12),
+                      fillColor: style.surface,
                       contentPadding: EdgeInsets.zero,
                       enabledBorder: OutlineInputBorder(
-                          borderSide: BorderSide.none,
-                          borderRadius: BorderRadius.circular(10)),
+                          borderSide: BorderSide(
+                              color: style.surfaceBorder, width: 0.5),
+                          borderRadius: BorderRadius.circular(20)),
                       focusedBorder: OutlineInputBorder(
-                          borderSide: BorderSide.none,
-                          borderRadius: BorderRadius.circular(10)),
+                          borderSide: BorderSide(
+                              color: style.surfaceBorder, width: 0.5),
+                          borderRadius: BorderRadius.circular(20)),
                     ),
                   ),
                   SizedBox(height: sp.inline),
@@ -182,27 +194,28 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  /// 分类胶囊：选中态用主文字色反底，与全局中性风格一致。
+  /// 分类胶囊：选中态紫填充胶囊白字，未选纯灰文字。
   Widget _kindChip(AppStyle style, String label, _SearchKind kind) {
     final selected = _kind == kind;
-    return ChoiceChip(
-      label: Text(
-        label,
-        style: TextStyle(
-            color: selected ? style.bgBottom : style.textPrimary,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600),
+    return GestureDetector(
+      onTap: () => _switchKind(kind),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+        decoration: selected
+            ? BoxDecoration(
+                color: style.accent,
+                borderRadius: BorderRadius.circular(AMTokens.radiusPill),
+              )
+            : null,
+        child: Text(
+          label,
+          style: TextStyle(
+              color: selected ? Colors.white : style.textSecondary,
+              fontSize: 13,
+              fontWeight: FontWeight.w600),
+        ),
       ),
-      selected: selected,
-      onSelected: (_) => _switchKind(kind),
-      showCheckmark: false,
-      selectedColor: style.textPrimary,
-      backgroundColor: Colors.transparent,
-      side: BorderSide(color: style.surfaceBorder),
-      visualDensity: VisualDensity.compact,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: style.surfaceBorder)),
     );
   }
 
@@ -223,7 +236,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.history, size: 16, color: style.textSecondary),
+                    Icon(Icons.history_outlined, size: 16, color: style.textSecondary),
                     SizedBox(width: sp.inline),
                     Text('搜索历史',
                         style: TextStyle(
@@ -290,24 +303,31 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       final hot = i < 3;
                       return ActionChip(
                         backgroundColor: style.surface,
-                        side: BorderSide(
-                            color: hot
-                                ? style.accent.withValues(alpha: 0.6)
-                                : style.surfaceBorder),
+                        side: BorderSide(color: style.surfaceBorder),
                         onPressed: () => _doSearch(words[i]),
                         label: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (hot)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                    right: AppSpacing.xxs),
-                                child: Text('${i + 1}',
-                                    style: TextStyle(
-                                        color: style.accent,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800)),
+                            Container(
+                              width: 20,
+                              height: 20,
+                              margin: const EdgeInsets.only(
+                                  right: AppSpacing.xxs),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: hot
+                                    ? style.accent
+                                    : style.surfaceBorder,
                               ),
+                              alignment: Alignment.center,
+                              child: Text('${i + 1}',
+                                  style: TextStyle(
+                                      color: hot
+                                          ? Colors.white
+                                          : style.textSecondary,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700)),
+                            ),
                             Text(words[i],
                                 style: TextStyle(
                                     color: style.textPrimary, fontSize: 12.5)),
@@ -348,7 +368,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           durationMs: s.duration,
           onTap: () => _onTap(s),
           trailing: IconButton(
-            icon: Icon(Icons.more_vert, size: 20, color: style.textSecondary),
+            icon: Icon(Icons.more_vert_outlined, size: 20, color: style.textSecondary),
             tooltip: '更多操作',
             // 拦截点击，避免冒泡触发整行播放。
             onPressed: () => showSongActionsSheet(context, ref, s),

@@ -35,7 +35,7 @@ class _MoreSheet extends ConsumerWidget {
     final items = <(IconData, String, VoidCallback)>[
       (Icons.download_outlined, '下载', onDownload),
       if (onAddToPlaylist != null)
-        (Icons.library_add_rounded, '添加到歌单', onAddToPlaylist!),
+        (Icons.library_add_outlined, '添加到歌单', onAddToPlaylist!),
       (Icons.info_outline, '查看歌曲信息', onInfo),
     ];
 

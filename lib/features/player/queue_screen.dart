@@ -28,25 +28,29 @@ class QueueScreen extends ConsumerWidget {
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                  padding: EdgeInsets.fromLTRB(sp.gutter, sp.block, sp.gutter, 0),
                   child: Row(
                     children: [
                       IconButton(
                           icon: Icon(Icons.keyboard_arrow_down,
                               color: style.textPrimary),
                           onPressed: () => context.pop()),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppSpacing.xxs),
                       Expanded(
                         child: Text('当前播放',
                             style: TextStyle(
                                 color: style.textPrimary,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700)),
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.3)),
                       ),
-                      // 播放模式切换。
+                      // 播放模式切换：顺序默认置灰，特殊模式高亮。
                       IconButton(
                         icon: Icon(playModeIcon(mode),
-                            color: style.accent, size: 22),
+                            color: mode == PlayMode.sequential
+                                ? style.textSecondary
+                                : style.accent,
+                            size: 22),
                         tooltip: playModeLabel(mode),
                         onPressed: modeNotifier.cycle,
                       ),
@@ -109,7 +113,7 @@ class QueueScreen extends ConsumerWidget {
                     if (q.songs.isEmpty) {
                       return Expanded(
                         child: EmptyState(
-                            icon: Icons.queue_music,
+                            icon: Icons.queue_music_outlined,
                             title: '播放队列为空',
                             hint: '去发现页挑个歌单开始听吧'),
                       );
@@ -117,7 +121,7 @@ class QueueScreen extends ConsumerWidget {
                     return Expanded(
                       child: ListView.separated(
                         padding: EdgeInsets.fromLTRB(
-                            sp.gutter, 0, sp.gutter, sp.section),
+                            sp.gutter, sp.block, sp.gutter, sp.section),
                         itemCount: q.songs.length,
                         separatorBuilder: (_, __) => Divider(
                             color: style.textSecondary.withValues(alpha: 0.12),
@@ -130,26 +134,35 @@ class QueueScreen extends ConsumerWidget {
                           // VIP 标、时长（等宽数字）、当前曲 accent 高亮一致。
                           // 切歌失败提示已由 playErrorStream 全局接管
                           // （skipToIndex 内部不上抛，原 try/catch 属死代码）。
-                          return SongTile(
-                            song: s,
-                            durationMs: s.duration,
-                            onTap: current
-                                ? null
-                                : () => ref
-                                    .read(audioHandlerProvider)
-                                    .skipToIndex(i),
-                            trailing: current
-                                ? Icon(Icons.graphic_eq,
-                                    color: style.accent, size: 20)
-                                : IconButton(
-                                    icon: Icon(Icons.close,
-                                        size: 18,
-                                        color: style.textSecondary
-                                            .withValues(alpha: 0.6)),
-                                    onPressed: () => ref
-                                        .read(audioHandlerProvider)
-                                        .removeFromQueue(i),
-                                  ),
+                          return Container(
+                            decoration: current
+                                ? BoxDecoration(
+                                    color: style.accent.withValues(alpha: 0.10),
+                                    borderRadius:
+                                        BorderRadius.circular(style.uiRadius),
+                                  )
+                                : null,
+                            child: SongTile(
+                              song: s,
+                              durationMs: s.duration,
+                              onTap: current
+                                  ? null
+                                  : () => ref
+                                      .read(audioHandlerProvider)
+                                      .skipToIndex(i),
+                              trailing: current
+                                  ? Icon(Icons.graphic_eq,
+                                      color: style.accent, size: 20)
+                                  : IconButton(
+                                      icon: Icon(Icons.close,
+                                          size: 18,
+                                          color: style.textSecondary
+                                              .withValues(alpha: 0.6)),
+                                      onPressed: () => ref
+                                          .read(audioHandlerProvider)
+                                          .removeFromQueue(i),
+                                    ),
+                            ),
                           );
                         },
                       ),

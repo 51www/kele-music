@@ -5,66 +5,63 @@ import '../../core/widgets.dart';
 import '../../data/listen_stats.dart';
 import '../../providers.dart';
 
-/// 「今日 / 本周 / 本月」三张收听卡片：我的页与收听统计页共用一套版式，
-/// 保证两处口径与观感一致（同一份 provider 快照，不各自算一遍）。
+/// 「今日 / 本周 / 本月」收听概览：统计详情页使用。
 ///
-/// 版式约定：
-/// - 三列等宽、卡内留白一致，数字用等宽数字（tabularFigures）避免逐秒跳动时
-///   宽度抖动；
-/// - 数字主视觉 22pt、单位按 [formatListenDuration] 在「分钟 / 小时 / 天」间
-///   切换并缩到 10pt 贴基线右侧，读起来是「47 分钟」一个词组，而不是两个
-///   独立元素；
-/// - 底部一行灰字承担「与上期对比 / 日均 / 有记录天数」这类解释性信息，
-///   让三张卡各自有信息量，而不是三块只有数字的色块。
+/// 版式为**一整张外框面板 + 内三列竖分隔**：外框统一承担背景模糊与 hairline
+/// 描边，内列只放内容、不再各自画框。早期版本三张独立玻璃卡在暗色下半透明底
+/// 偏淡、hairline 发虚，且 `AMGlass` 内部 `ClipRRect+Stack` 不随父级 stretch
+/// 拉伸，导致三卡高度参差、文本无界宽度测量后溢出 1px 报红条。改成外框内列后，
+/// 三列等宽、等高，边框与外层面板完全对齐。
 class ListenSummaryCards extends ConsumerWidget {
-  const ListenSummaryCards({super.key, this.padding});
-
-  /// 卡片之间的间距，默认取当前断点的 `AppSpacing.inline`。
-  final double? padding;
+  const ListenSummaryCards({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final style = kStyles[ref.watch(styleIndexProvider)];
     final stats = ref.watch(listenStatsProvider);
-    final gap = padding ?? AppSpacing.of(context).inline;
 
-    // IntrinsicHeight 提供高度上界，三张卡才能靠 stretch 等高；
-    // 直接 stretch 会在 ListView 的无界高度下撑成无限高（后续内容被顶出可视区）。
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: _StatCard(
-              style: style,
-              label: '今日播放',
-              seconds: stats.todaySeconds,
-              caption: _todayCaption(stats),
+    return GlassPanel(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.md),
+      // IntrinsicHeight 先测各列自然高度取最大值作为行高，再靠 stretch 把
+      // 三列与竖分隔线拉到同一高度；缺了它，Row 在 ListView 的无界高度下
+      // 会被 stretch 逼出无限高度断言。
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _StatCard(
+                style: style,
+                label: '今日播放',
+                seconds: stats.todaySeconds,
+                caption: _todayCaption(stats),
+              ),
             ),
-          ),
-          SizedBox(width: gap),
-          Expanded(
-            child: _StatCard(
-              style: style,
-              label: '本周播放',
-              seconds: stats.weekSeconds,
-              caption: stats.weekSeconds == 0
-                  ? '本周还没听'
-                  : '日均 ${formatListenDuration(stats.weekDailyAverageSeconds).compact}',
+            _Divider(style: style),
+            Expanded(
+              child: _StatCard(
+                style: style,
+                label: '本周播放',
+                seconds: stats.weekSeconds,
+                caption: stats.weekSeconds == 0
+                    ? '本周还没听'
+                    : '日均 ${listenMinutes(stats.weekDailyAverageSeconds)} 分钟',
+              ),
             ),
-          ),
-          SizedBox(width: gap),
-          Expanded(
-            child: _StatCard(
-              style: style,
-              label: '本月播放',
-              seconds: stats.monthSeconds,
-              caption: stats.monthSeconds == 0
-                  ? '本月还没听'
-                  : '${stats.monthActiveDays} 天有记录',
+            _Divider(style: style),
+            Expanded(
+              child: _StatCard(
+                style: style,
+                label: '本月播放',
+                seconds: stats.monthSeconds,
+                caption: stats.monthSeconds == 0
+                    ? '本月还没听'
+                    : '${stats.monthActiveDays} 天有记录',
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -78,9 +75,22 @@ class ListenSummaryCards extends ConsumerWidget {
     }
     final delta = today - yesterday;
     if (delta == 0) return '与昨天持平';
-    // 差值也带上单位：主数字换成「小时」后，光秃秃的「+60」会被误读成 60 小时。
-    final sign = delta > 0 ? '+' : '-';
-    return '较昨天 $sign${formatListenMinutes(delta.abs()).compact}';
+    return delta > 0 ? '较昨天 +$delta' : '较昨天 $delta';
+  }
+}
+
+/// 内列之间的竖细分隔线，上下留出呼吸边距，高度随外框拉伸。
+class _Divider extends StatelessWidget {
+  final AppStyle style;
+  const _Divider({required this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      color: style.surfaceBorder,
+    );
   }
 }
 
@@ -98,10 +108,9 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final duration = formatListenDuration(seconds);
-    return GlassPanel(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md - 1, AppSpacing.md, AppSpacing.md - 1, AppSpacing.md),
+    final minutes = listenMinutes(seconds);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.inline),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -118,9 +127,11 @@ class _StatCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          // 数字会随播放逐分钟增长：定高 + 只缩不拉，卡片高度始终不乱跳。
+          // 数字会随播放逐分钟增长：定高 + 只缩不拉，卡片高度始终不乱跳；
+          // 外层限宽让 FittedBox 拿到列宽，避免在无界宽度下测量溢出。
           SizedBox(
             height: 30,
+            width: double.infinity,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
@@ -128,7 +139,7 @@ class _StatCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '${duration.value}',
+                    '$minutes',
                     style: TextStyle(
                       color: style.textPrimary,
                       fontSize: 23,
@@ -141,7 +152,7 @@ class _StatCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 1.5),
                     child: Text(
-                      duration.unitLabel,
+                      '分钟',
                       style: TextStyle(
                         color: style.textSecondary,
                         fontSize: 10,
@@ -155,16 +166,17 @@ class _StatCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
+          // 说明行固定高度：行高 + 字号余量收进 16px，避免 1px 底部溢出红条。
+          SizedBox(
+            height: 16,
             child: Text(
               caption,
               maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: style.textSecondary.withValues(alpha: 0.85),
                 fontSize: 10,
-                height: 1.2,
+                height: 1.0,
               ),
             ),
           ),

@@ -163,7 +163,7 @@ class _LocalScreenState extends ConsumerState<LocalScreen> {
                   children: [
                     SizedBox(height: sp.section),
                     const EmptyState(
-                        icon: Icons.speaker,
+                        icon: Icons.speaker_outlined,
                         title: '还没有本地歌单',
                         hint: '点击页签右侧「新建」创建，再导入设备中的音频文件'),
                   ],
@@ -192,7 +192,7 @@ class _LocalScreenState extends ConsumerState<LocalScreen> {
                                     border: Border.all(
                                         color: style.surfaceBorder),
                                   ),
-                                  child: Icon(Icons.speaker,
+                                  child: Icon(Icons.speaker_outlined,
                                       color: style.accent, size: 24),
                                 ),
                                 title: Text(p.name,
@@ -205,7 +205,7 @@ class _LocalScreenState extends ConsumerState<LocalScreen> {
                                         color: style.textSecondary,
                                         fontSize: 12)),
                                 trailing: PopupMenuButton<_ListAction>(
-                                  icon: Icon(Icons.more_vert,
+                                  icon: Icon(Icons.more_vert_outlined,
                                       color: style.textSecondary, size: 20),
                                   padding: EdgeInsets.zero,
                                   splashRadius: 18,

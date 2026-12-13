@@ -10,42 +10,47 @@ import 'package:flutter/material.dart';
 class AMTokens {
   const AMTokens._();
 
-  // ── 浅色 ──────────────────────────────────────────
-  static const Color lightBg = Color(0xFFFFFFFF);
-  static const Color lightGrouped = Color(0xFFF5F5F7);
+  // ── 浅色「晨雾」：浅灰蓝米白雾感渐变 + 白磨砂玻璃，低饱和青绿强调 ──
+  static const Color lightBgTop = Color(0xFFF7F8FC);
+  static const Color lightBgBottom = Color(0xFFEBEDF3);
+  static const Color lightGrouped = Color(0xFFE8EAF1);
   static const Color lightElevated = Color(0xFFFFFFFF);
   static const Color lightSurface = Color(0xB8FFFFFF); // 0.72
-  static const Color lightText = Color(0xFF1D1D1F);
-  static const Color lightTextSecondary = Color(0xFF6E6E73);
-  static const Color lightTextTertiary = Color(0xFF8E8E93);
+  static const Color lightText = Color(0xFF1B1D24);
+  static const Color lightTextSecondary = Color(0xFF5B5E68);
+  static const Color lightTextTertiary = Color(0xFF8A8D97);
   static const Color lightSeparator = Color(0x2E3C3C43); // 0.18
   static const Color lightHairline = Color(0x143C3C43); // 0.08
   static const Color lightFill = Color(0x14747480); // 0.08
-  static const Color lightSelected = Color(0x1AFA243C); // 0.10
-  static const Color lightAccent = Color(0xFFFF2D2D);
+  static const Color lightSelected = Color(0x1A177E76); // 0.10
+  static const Color lightAccent = Color(0xFF177E76);
 
-  // ── 深色 ──────────────────────────────────────────
-  static const Color darkBg = Color(0xFF000000);
-  static const Color darkGrouped = Color(0xFF1C1C1E);
-  static const Color darkElevated = Color(0xFF2C2C2E);
-  static const Color darkSurface = Color(0xAD2C2C2E); // 0.68
+  // ── 深色「夜雾」：深炭灰青雾感渐变 + 深玻璃，低饱和青绿强调 ──
+  static const Color darkBgTop = Color(0xFF1C1F29);
+  static const Color darkBgBottom = Color(0xFF0F1116);
+  static const Color darkGrouped = Color(0xFF1D2028);
+  static const Color darkElevated = Color(0xFF262932);
+  static const Color darkSurface = Color(0xAD262932); // 0.68
   static const Color darkText = Color(0xFFFFFFFF);
-  static const Color darkTextSecondary = Color(0x99EBEBF5); // 0.60
-  static const Color darkTextTertiary = Color(0x4DEBEBF5); // 0.30
+  static const Color darkTextSecondary = Color(0xFFC6C9D4); // 0.78
+  static const Color darkTextTertiary = Color(0xFF787B86); // 0.47
   static const Color darkSeparator = Color(0x99545458); // 0.60
   static const Color darkHairline = Color(0x1AFFFFFF); // 0.10
   static const Color darkFill = Color(0x3D767680); // 0.24
-  static const Color darkSelected = Color(0x29FC3C44); // 0.16
-  static const Color darkAccent = Color(0xFFFF2D2D);
+  static const Color darkSelected = Color(0x2954C2B8); // 0.16
+  static const Color darkAccent = Color(0xFF54C2B8);
 
   static bool _isDark(Brightness b) => b == Brightness.dark;
 
-  static Color bg(Brightness b) => _isDark(b) ? darkBg : lightBg;
+  static Color bg(Brightness b) => bgTop(b);
+  static Color bgTop(Brightness b) => _isDark(b) ? darkBgTop : lightBgTop;
+  static Color bgBottom(Brightness b) =>
+      _isDark(b) ? darkBgBottom : lightBgBottom;
   static Color grouped(Brightness b) => _isDark(b) ? darkGrouped : lightGrouped;
   static Color elevated(Brightness b) =>
       _isDark(b) ? darkElevated : lightElevated;
-  // 浅色下用不透明浅灰分组底，面板叠在纯白主底上才有层次。
-  static Color surface(Brightness b) => _isDark(b) ? darkSurface : lightGrouped;
+  // 浅色下用白色磨砂半透明，叠在浅灰蓝主底上才有层次；深色用深灰蓝半透明。
+  static Color surface(Brightness b) => _isDark(b) ? darkSurface : lightSurface;
   static Color text(Brightness b) => _isDark(b) ? darkText : lightText;
   static Color textSecondary(Brightness b) =>
       _isDark(b) ? darkTextSecondary : lightTextSecondary;
@@ -60,35 +65,40 @@ class AMTokens {
       _isDark(b) ? darkSelected : lightSelected;
   static Color accent(Brightness b) => _isDark(b) ? darkAccent : lightAccent;
 
+  // 背景中部氛围雾色：低饱和灰青，融入纵向渐变，让玻璃卡背后有可透出的明暗。
+  static const Color lightAmbient = Color(0xFFE7EEF0);
+  static const Color darkAmbient = Color(0xFF1F2628);
+  static Color ambient(Brightness b) =>
+      _isDark(b) ? darkAmbient : lightAmbient;
+
   // ── 圆角阶梯（固定，不随主题变化）──────────────────
-  static const double radiusArt = 8;
+  static const double radiusArt = 12;
   static const double radiusThumb = 4;
-  static const double radiusHero = 12;
-  static const double radiusPanel = 12;
-  static const double radiusSheet = 20;
+  static const double radiusHero = 16;
+  static const double radiusPanel = 16;
+  static const double radiusSheet = 22;
   static const double radiusPill = 999;
   static const double radiusLine = 2;
 
   // ── 材质 / 动效 ────────────────────────────────────
   // 毛玻璃令牌（唯一取值真源，见 AGENT.md「毛玻璃材质」）。
-  // 模糊半径按浮层职责分档：贴边条 20 / 列表卡片 12 / 弹层 24，
+  // 模糊半径按浮层职责分档：贴边条 24 / 列表卡片 16 / 弹层 28，
   // 静态封面氛围层 40（ImageFiltered，不参与浮层合成）。
-  static const double glassBarBlur = 20;
-  static const double glassCardBlur = 12;
-  static const double glassSheetBlur = 24;
+  static const double glassBarBlur = 24;
+  static const double glassCardBlur = 16;
+  static const double glassSheetBlur = 28;
   static const double glassBackdropBlur = 40;
 
-  /// 半透明底色：叠在模糊后的背景上。浅色用略灰的白，与纯白主底形成
-  /// 可辨识的明度差；深色用中性深灰。二者都是中性色，不引入新色相。
-  static const Color lightGlassTint = Color(0xFFF5F5F7);
-  static const Color darkGlassTint = Color(0xFF2C2C2E);
+  /// 半透明底色：叠在模糊后的背景上。浅色用近白磨砂，与浅灰蓝主底形成
+  /// 可辨识的明度差；深色用带冷雾的深灰蓝。二者都是中性色，不引入新色相。
+  static const Color lightGlassTint = Color(0xFFF6F7FC);
+  static const Color darkGlassTint = Color(0xFF2A2E3A);
 
-  /// 静止状态各档 tint 不透明度。取 0.66~0.78 是为保证文字对比度：
-  /// 最坏情况下叠在相反纯色背景上，浅色底约 #F9F9FA、深色底约 #5B5B5D，
-  /// 主文字 #1D1D1F / #FFFFFF 对比度分别约 16:1 / 6.5:1，均高于 4.5:1。
-  static const double glassBarAlpha = 0.72;
-  static const double glassCardAlpha = 0.66;
-  static const double glassSheetAlpha = 0.78;
+  /// 静止状态各档 tint 不透明度。刻意放低以透出背后的雾感渐变与封面，
+  /// 形成通透的液态玻璃；文字仍由主/次文字色保证对比度。
+  static const double glassBarAlpha = 0.58;
+  static const double glassCardAlpha = 0.50;
+  static const double glassSheetAlpha = 0.66;
 
   /// 滚动时「材质加厚」、hover 时再抬一档；合计上限 0.94。
   static const double glassScrollAlphaBoost = 0.10;
@@ -99,17 +109,17 @@ class AMTokens {
   /// 背后的正文杂字穿透浮层（实测 0.96 仍可见），可读性优先于层次感。
   static const double glassFallbackAlpha = 1.0;
 
-  /// 0.5pt hairline；降级时提到 1.0pt 并加一点 alpha 补回边界。
-  static const double glassBorderWidth = 0.5;
+  /// 0.8pt hairline；降级时提到 1.0pt 并加一点 alpha 补回边界。
+  static const double glassBorderWidth = 0.8;
   static const double glassFallbackBorderWidth = 1.0;
   static const double glassBorderBoost = 0.04;
 
-  /// 极轻投影：只把浮层和背景分开，不用文档禁止的重黑大投影。
-  static const double glassShadowBlur = 18;
-  static const double glassShadowBlurHover = 24;
-  static const double glassShadowOffsetY = 6;
-  static const double glassShadowAlpha = 0.08;
-  static const double glassShadowAlphaHover = 0.12;
+  /// 柔和投影：把玻璃浮层从背景托起来，边缘轻、向下略扩散，不用重黑大投影。
+  static const double glassShadowBlur = 24;
+  static const double glassShadowBlurHover = 30;
+  static const double glassShadowOffsetY = 10;
+  static const double glassShadowAlpha = 0.12;
+  static const double glassShadowAlphaHover = 0.17;
 
   // 旧别名：保留给已有静态氛围层与调用点，取值与新令牌同源。
   static const double barBlur = glassBarBlur;
@@ -120,11 +130,11 @@ class AMTokens {
   static const int motionState = 300;
   static const int motionLyrics = 350;
 
-  // ── 表现力层（Expressive）：结构红 / 超大字阶 / 编排动效 ────────
-  /// 结构红：同一枚纯红矩形在四种尺度上编码「当前 / 正在」——
+  // ── 表现力层（Expressive）：结构青绿 / 超大字阶 / 编排动效 ────────
+  /// 结构青绿：同一枚强调色在四种尺度上编码「当前 / 正在」——
   /// 侧栏当前行、板块标题竖块、播放条已播段、标签栏指示条。
   /// 不用作渐变、光晕或装饰；明暗主题共用，保证双平面高对比。
-  static const Color signal = Color(0xFFFF2D2D);
+  static const Color signal = Color(0xFF1F9E92);
   static const Color signalOn = Color(0xFFFFFFFF);
   static const double signalBar = 6;
   static const double signalIndicator = 3;
@@ -133,6 +143,8 @@ class AMTokens {
   static const double displayXL = 56;
   static const double displayL = 44;
   static const double sectionL = 28;
+  /// 板块标题（推荐歌单 / 热门歌曲等分组名）定稿字号。
+  static const double sectionTitle = 17;
   static const double trackingTight = -2.0;
   static const double trackingSection = -0.8;
 
@@ -194,12 +206,23 @@ class AMTokens {
         .clamp(0.0, glassAlphaCeiling);
   }
 
-  /// hairline 描边色；[boost] 由滚动 / hover / 降级叠加。
+  /// hairline 描边色：明暗都取白色高光，模拟玻璃外缘的反光；
+  /// [boost] 由滚动 / hover / 降级叠加。
   static Color glassBorder(Brightness b, {double boost = 0}) {
-    final alpha = ((_isDark(b) ? 0.10 : 0.08) + boost).clamp(0.0, 1.0);
-    return (_isDark(b) ? const Color(0xFFFFFFFF) : const Color(0xFF3C3C43))
-        .withValues(alpha: alpha);
+    // 深色底用白色高光描边；浅色底若再用白描边会在浅白卡上隐形，
+    // 改用中性灰蓝低 alpha 勾出边界，浅色下进一步压淡，避免像脏污。
+    if (_isDark(b)) {
+      final alpha = (0.28 + boost).clamp(0.0, 1.0);
+      return const Color(0xFFFFFFFF).withValues(alpha: alpha);
+    }
+    final alpha = (0.12 + boost * 0.6).clamp(0.0, 1.0);
+    return const Color(0xFF3C3C43).withValues(alpha: alpha);
   }
+
+  /// 玻璃表面顶部内高光：一道从边缘向下渐隐的白色反光，
+  /// 深色底上略强像光晕；浅色底上几乎收敛，避免白高光叠在浅白卡上泛灰脏污。
+  static Color glassHighlight(Brightness b) => const Color(0xFFFFFFFF)
+      .withValues(alpha: _isDark(b) ? 0.32 : 0.08);
 
   static List<BoxShadow> glassShadows(
     Brightness b, {
@@ -456,6 +479,7 @@ class AppStyle {
   final String id;
   final String name;
   final Color bgTop;
+  final Color ambient;
   final Color bgBottom;
   final Color textPrimary;
   final Color textSecondary;
@@ -485,6 +509,7 @@ class AppStyle {
     required this.id,
     required this.name,
     required this.bgTop,
+    required this.ambient,
     required this.bgBottom,
     required this.textPrimary,
     required this.textSecondary,
@@ -506,7 +531,8 @@ class AppStyle {
   LinearGradient get backgroundGradient => LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [bgTop, bgBottom],
+        colors: [bgTop, ambient, bgBottom],
+        stops: const [0.0, 0.55, 1.0],
       );
 
   /// Hero 卡底部压暗：仅用于保证白字可读，不做全图重压暗。
@@ -517,25 +543,84 @@ class AppStyle {
       );
 }
 
-/// Apple Music 风格的三档明暗选择（与设置页「主题风格」三个选项一一对应）。
+/// 「夜雾 / 晨雾」双皮肤的三档明暗选择（与设置页「主题风格」三个选项一一对应）。
 ///
 /// 三项沿用原有 `styleIndexProvider` 的 0/1/2 索引与持久化键，交互完全不变：
-/// 0 = 跟随系统亮度，1 = 浅色，2 = 深色。三者共用同一套 Apple Music 令牌，
-/// 仅亮度不同，不再存在三套互不相干的彩色皮肤。
+/// 0 = 跟随系统昼夜，1 = 晨雾（浅色），2 = 夜雾（深色）。同一套令牌成对取值，
+/// 仅亮度与底色不同。
 List<AppStyle> get kStyles => <AppStyle>[
-      _amStyle('apple-music', '跟随系统',
+      _amStyle('mist-auto', '跟随系统',
           PlatformDispatcher.instance.platformBrightness),
-      _amStyle('apple-music-light', '浅色', Brightness.light),
-      _amStyle('apple-music-dark', '深色', Brightness.dark),
+      _amStyle('mist-light', '晨雾', Brightness.light),
+      _amStyle('mist-dark', '夜雾', Brightness.dark),
     ];
 
-/// 用同一套令牌构造主题：背景为恒定中性纯色（bgTop == bgBottom），
-/// 强调色固定为品牌红，圆角与字号全主题一致。
+/// 用同一套令牌构造主题：背景为极淡的中性雾感纵向渐变（顶部略亮、底部略深），
+/// 强调色为低饱和青绿，圆角与字号全主题一致。
+/// 全局背景雾层：三段纵向渐变 + 两团低饱和柔光斑，给玻璃浮层提供
+/// 可被背景模糊化开的明暗层次。纯纯色底上 BackdropFilter 没有可模糊的
+/// 纹理，玻璃通透感出不来；光斑化开后才是液态玻璃的底衬。
+class AppBackdrop extends StatelessWidget {
+  final AppStyle style;
+  final Widget? child;
+  const AppBackdrop({super.key, required this.style, this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    // 深色主题文字近白（亮度高），浅色主题文字近黑（亮度低）。
+    final dark = style.textPrimary.computeLuminance() > 0.5;
+    return DecoratedBox(
+      decoration: BoxDecoration(gradient: style.backgroundGradient),
+      child: Stack(
+        children: [
+          Positioned(
+            top: -130,
+            left: -100,
+            child: _MistBlob(style: style, alpha: dark ? 0.16 : 0.10),
+          ),
+          Positioned(
+            bottom: -150,
+            right: -110,
+            child: _MistBlob(style: style, alpha: dark ? 0.12 : 0.08),
+          ),
+          if (child != null) Positioned.fill(child: child!),
+        ],
+      ),
+    );
+  }
+}
+
+class _MistBlob extends StatelessWidget {
+  final AppStyle style;
+  final double alpha;
+  const _MistBlob({required this.style, required this.alpha});
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: 340,
+        height: 340,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [
+              style.accent.withValues(alpha: alpha),
+              style.accent.withValues(alpha: 0),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 AppStyle _amStyle(String id, String name, Brightness brightness) => AppStyle(
       id: id,
       name: name,
-      bgTop: AMTokens.bg(brightness),
-      bgBottom: AMTokens.bg(brightness),
+      bgTop: AMTokens.bgTop(brightness),
+      ambient: AMTokens.ambient(brightness),
+      bgBottom: AMTokens.bgBottom(brightness),
       textPrimary: AMTokens.text(brightness),
       textSecondary: AMTokens.textSecondary(brightness),
       accent: AMTokens.accent(brightness),

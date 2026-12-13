@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../core/constants.dart';
 import '../../core/download.dart' as downloader;
 import '../../core/errors.dart';
 import '../../core/glass.dart';
@@ -27,6 +26,14 @@ class NowPlayingScreen extends ConsumerStatefulWidget {
 
 class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
   bool _showLyrics = false;
+  // 封面页 / 歌词页左右滑动切换；0=封面，1=歌词。
+  final PageController _pageCtrl = PageController();
+
+  @override
+  void dispose() {
+    _pageCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -220,10 +227,27 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         // 右：歌词（参考桌面端同类产品，常驻右栏）
                         Expanded(
                             flex: 6,
-                            child: _lyricsPane(style: style, songId: songId)),
+                            child: _lyricsPane(
+                                style: style, songId: songId)),
                       ],
                     )
-                  : playerPage,
+                  : Column(
+                      children: [
+                        _narrowTopBar(style, songId),
+                        Expanded(
+                          child: PageView(
+                            controller: _pageCtrl,
+                            onPageChanged: (i) =>
+                                setState(() => _showLyrics = i == 1),
+                            children: [
+                              playerPage,
+                              _lyricsFullPane(
+                                  style: style, songId: songId, m: m),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
             ),
           ),
         ],
@@ -247,24 +271,8 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
   }) {
     final remain = ref.watch(sleepTimerProvider);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 顶栏：收起 + 居中场景标签（收藏/定时已移入进度条上方工具栏）。
-        Row(
-          children: [
-            IconButton(
-              icon: Icon(Icons.keyboard_arrow_down, color: style.textPrimary),
-              onPressed: () => context.pop(),
-            ),
-            const Spacer(),
-            Text('正在播放',
-                style: TextStyle(
-                    color: style.textSecondary,
-                    fontSize: 13,
-                    letterSpacing: 0.2)),
-            const Spacer(),
-            const SizedBox(width: 48),
-          ],
-        ),
         // 倒计时状态条
         if (remain != null)
           Padding(
@@ -275,142 +283,93 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
         // 中部：封面 <-> 歌词，由工具栏「歌词」按钮显式切换
         // （原全屏点击切换已移除，避免误触）。
         Expanded(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 350),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: child,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Center(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _pageCtrl.animateToPage(1,
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOutCubic),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    _AlbumArt(style: style, artUri: m.artUri),
+                    if (loading) _CoverLoading(style: style),
+                  ],
+                ),
+              ),
             ),
-            child: _showLyrics
-                ? LyricsView(
-                    key: const ValueKey('lyrics'), style: style, songId: songId)
-                : Padding(
-                    key: const ValueKey('album'),
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Center(
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          _AlbumArt(
-                              style: style,
-                              artUri: m.artUri,
-                              playing: playing,
-                              visual: ref.watch(playbackSettingsProvider
-                                  .select((s) => s.nowPlayingVisual))),
-                          if (loading) _CoverLoading(style: style),
-                        ],
-                      ),
-                    ),
-                  ),
           ),
         ),
         const SizedBox(height: 20),
-        Text(m.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                color: style.textPrimary,
-                fontSize: style.titleSize,
-                fontWeight: style.titleWeight,
-                letterSpacing: style.letterSpacing)),
-        const SizedBox(height: 6),
-        Text(m.artist ?? '',
-            style: TextStyle(color: style.textSecondary, fontSize: 14)),
-        // 补充歌曲信息行：专辑 · 时长只是静态说明，不做跳转。
-        // 专辑页入口只放在「查看歌曲信息」弹窗里，避免标题区误触。
-        if (song != null) ...[
-          const SizedBox(height: 5),
-          Text('${song.album.name} · ${_fmtDuration(m.duration)}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  color: style.textSecondary.withValues(alpha: 0.75),
-                  fontSize: 11.5)),
-        ],
-        // 原 Spacer 空白改为固定间距：布局紧凑，消除歌词下方大片留白。
-        const SizedBox(height: 18),
-        // 工具栏：收藏 / 定时 / 歌词 / 歌曲信息 / 下载（进度条上方）。
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              IconButton(
-                icon: Icon(isFav ? Icons.favorite : Icons.favorite_border,
-                    color: isFav ? style.accent : style.textSecondary,
-                    size: 22),
-                tooltip: isFav ? '取消喜欢' : '喜欢',
-                onPressed: () {
-                  final song = ref.read(audioHandlerProvider).currentSong;
-                  if (song == null) return;
-                  // 云端喜欢（/like）：乐观更新失败回滚，错误浮层提示。
-                  ref
-                      .read(likedSongsProvider.notifier)
-                      .toggle(song)
-                      .catchError((Object e) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(SnackBar(
+              Expanded(
+                child: Text(m.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: style.textPrimary,
+                        fontSize: style.titleSize,
+                        fontWeight: style.titleWeight,
+                        letterSpacing: style.letterSpacing)),
+              ),
+            IconButton(
+              icon: Icon(isFav ? Icons.favorite : Icons.favorite_border,
+                  color: isFav ? style.accent : style.textPrimary,
+                  size: 24),
+              tooltip: isFav ? '取消喜欢' : '喜欢',
+              onPressed: () {
+                final song = ref.read(audioHandlerProvider).currentSong;
+                if (song == null) return;
+                ref
+                    .read(likedSongsProvider.notifier)
+                    .toggle(song)
+                    .catchError((Object e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(SnackBar(
                           behavior: SnackBarBehavior.floating,
                           duration: const Duration(milliseconds: 1800),
                           content: Text(
                               e is ApiException ? e.userMessage : '操作失败，请稍后重试'),
                         ));
-                    }
-                  });
-                },
-              ),
-              const SizedBox(width: 14),
-              IconButton(
-                icon: Icon(Icons.timer,
-                    color: ref.watch(sleepTimerProvider) != null
-                        ? style.accent
-                        : style.textSecondary,
-                    size: 22),
-                tooltip:
-                    ref.watch(sleepTimerProvider) != null ? '定时停止中' : '定时停止',
-                onPressed: () => _showSleepSheet(context, ref, style),
-              ),
-              if (showLyricsToggle) ...[
-                const SizedBox(width: 14),
-                IconButton(
-                  icon: Icon(_showLyrics ? Icons.lyrics : Icons.lyrics_outlined,
-                      color: _showLyrics ? style.accent : style.textSecondary,
-                      size: 22),
-                  tooltip: _showLyrics ? '返回封面' : '查看歌词',
-                  onPressed: () => setState(() => _showLyrics = !_showLyrics),
-                ),
+                  }
+                });
+              },
+            ),
+          ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(m.artist ?? '',
+                  style:
+                      TextStyle(color: style.textSecondary, fontSize: 14)),
+              // 补充歌曲信息行：专辑 · 时长只是静态说明，不做跳转。
+              // 专辑页入口只放在「查看歌曲信息」弹窗里，避免标题区误触。
+              if (song != null) ...[
+                const SizedBox(height: 5),
+                Text('${song.album.name} · ${_fmtDuration(m.duration)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: style.textSecondary.withValues(alpha: 0.75),
+                        fontSize: 11.5)),
               ],
-              const SizedBox(width: 14),
-              IconButton(
-                icon: Icon(Icons.comment_outlined,
-                    color: style.textSecondary, size: 22),
-                tooltip: '查看评论',
-                onPressed: () => showCommentsSheet(context,
-                    songId: songId, songName: m.title),
-              ),
-              const SizedBox(width: 14),
-              IconButton(
-                icon: Icon(Icons.more_horiz,
-                    color: style.textSecondary, size: 22),
-                tooltip: '更多',
-                onPressed: () => showMoreSheet(
-                  context,
-                  onDownload: () => _downloadCurrent(context, ref),
-                  onInfo: () => _showInfoSheet(context, ref, style),
-                  onAddToPlaylist: () {
-                    final song = ref.read(audioHandlerProvider).currentSong;
-                    if (song == null) return;
-                    showAddToPlaylistSheet(context, ref, [song]);
-                  },
-                ),
-              ),
             ],
           ),
         ),
+        // 原 Spacer 空白改为固定间距：布局紧凑，消除歌词下方大片留白。
+        const SizedBox(height: 18),
         const SizedBox(height: 2),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -428,13 +387,23 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   // 播放模式：顺序 → 列表循环 → 单曲循环 → 随机。
-                  IconButton(
-                    icon: Icon(playModeIcon(ref.watch(playModeProvider)),
-                        color: style.accent, size: 24),
-                    tooltip: playModeLabel(ref.watch(playModeProvider)),
-                    onPressed: () =>
-                        ref.read(playModeProvider.notifier).cycle(),
-                  ),
+                  // 顺序是默认态，置灰；循环 / 单曲 / 随机属于启用的特殊模式，
+                  // 才用强调色高亮，避免默认态也被当成“已开启特殊模式”。
+                  Consumer(builder: (c, cref, _) {
+                    final mode = cref.watch(playModeProvider);
+                    return IconButton(
+                      icon: Icon(
+                        playModeIcon(mode),
+                        color: mode == PlayMode.sequential
+                            ? style.textSecondary
+                            : style.accent,
+                        size: 24,
+                      ),
+                      tooltip: playModeLabel(mode),
+                      onPressed: () =>
+                          cref.read(playModeProvider.notifier).cycle(),
+                    );
+                  }),
                   // 上一曲：播放超 3 秒可回本曲开头，否则需不在队首；
                   // 不可用时置灰（跟随 position 流实时刷新）。
                   Consumer(builder: (c, cref, _) {
@@ -455,11 +424,36 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                     );
                   }),
                   const SizedBox(width: 16),
-                  IconButton(
-                    iconSize: 56,
-                    icon: Icon(playing ? Icons.pause : Icons.play_arrow,
-                        color: style.textPrimary),
-                    onPressed: ref.watch(audioHandlerProvider).togglePlayPause,
+                  // 主播放/暂停：白色玻璃圆球 + 柔和 accent 光晕。
+                  GestureDetector(
+                    onTap: ref.watch(audioHandlerProvider).togglePlayPause,
+                    child: Container(
+                      width: 84,
+                      height: 84,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFFFFFFFF), Color(0xFFEDEEF4)],
+                        ),
+                        border: Border.all(
+                            color: style.surfaceBorder.withValues(alpha: 0.6),
+                            width: AMTokens.glassBorderWidth),
+                        boxShadow: [
+                          BoxShadow(
+                            color: style.accent.withValues(alpha: 0.35),
+                            blurRadius: 26,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        playing ? Icons.pause : Icons.play_arrow,
+                        size: 34,
+                        color: const Color(0xFF1B1D24),
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 16),
                   // 下一曲：顺序模式到队尾置灰；循环/随机总可用。
@@ -480,11 +474,57 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                       onPressed: ok ? () => play.skipNext(ref, context) : null,
                     );
                   }),
+                  // 右侧对称：播放队列入口。
                   IconButton(
-                    icon: Icon(Icons.queue_music,
-                        color: style.textSecondary, size: 24),
+                    icon: Icon(Icons.queue_music_outlined,
+                        color: style.textPrimary, size: 24),
                     tooltip: '播放队列',
                     onPressed: () => context.push('/queue'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              // 底部工具栏：定时 / 歌词 / 评论 / 下载 / 队列。
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  IconButton(
+                    icon: Icon(Icons.timer_outlined,
+                        color: ref.watch(sleepTimerProvider) != null
+                            ? style.accent
+                            : style.textSecondary,
+                        size: 22),
+                    tooltip: ref.watch(sleepTimerProvider) != null
+                        ? '定时停止中'
+                        : '定时停止',
+                    onPressed: () => _showSleepSheet(context, ref, style),
+                  ),
+                  if (showLyricsToggle)
+                    IconButton(
+                      icon: Icon(
+                          Icons.lyrics_outlined,
+                          color: _showLyrics
+                              ? style.accent
+                              : style.textSecondary,
+                          size: 22),
+                      tooltip: _showLyrics ? '返回封面' : '查看歌词',
+                      onPressed: () => _pageCtrl.animateToPage(
+                          _showLyrics ? 0 : 1,
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutCubic),
+                    ),
+                  IconButton(
+                    icon: Icon(Icons.comment_outlined,
+                        color: style.textSecondary, size: 22),
+                    tooltip: '查看评论',
+                    onPressed: () => showCommentsSheet(context,
+                        songId: songId, songName: m.title),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.download_outlined,
+                        color: style.textSecondary, size: 22),
+                    tooltip: '下载',
+                    onPressed: () => _downloadCurrent(context, ref),
                   ),
                 ],
               ),
@@ -495,6 +535,87 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
       ],
     );
   }
+
+  /// 窄屏顶栏：收起 / 歌词页返回 + 居中标题 + 更多。
+  /// 封面页左侧为向下收起箭头；切到歌词页后改为向左返回封面播放页。
+  Widget _narrowTopBar(AppStyle style, int songId) => Row(
+        children: [
+          IconButton(
+            icon: Icon(
+              _showLyrics ? Icons.arrow_back : Icons.keyboard_arrow_down,
+              color: style.textPrimary,
+            ),
+            tooltip: _showLyrics ? '返回播放页' : '收起',
+            onPressed: _showLyrics
+                ? () => _pageCtrl.animateToPage(0,
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOutCubic)
+                : () => context.pop(),
+          ),
+          Expanded(
+            child: Text('可乐音乐',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: style.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600)),
+          ),
+          IconButton(
+            icon: const Icon(Icons.more_horiz_outlined, size: 24),
+            color: style.textPrimary,
+            tooltip: '更多',
+            onPressed: () => showMoreSheet(
+              context,
+              onDownload: () => _downloadCurrent(context, ref),
+              onInfo: () => _showInfoSheet(context, ref, style),
+              onAddToPlaylist: () {
+                final song = ref.read(audioHandlerProvider).currentSong;
+                if (song == null) return;
+                showAddToPlaylistSheet(context, ref, [song]);
+              },
+            ),
+          ),
+        ],
+      );
+
+  /// 窄屏独立歌词页：占满整屏，背景沿用外层渐变与封面模糊，不再盖纯色层；
+  /// 左滑 / 点歌词钮返回封面页。
+  Widget _lyricsFullPane({
+    required AppStyle style,
+    required int songId,
+    required MediaItem m,
+  }) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+            child: Text(m.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: style.textPrimary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700)),
+          ),
+          Expanded(child: LyricsView(style: style, songId: songId)),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.swipe_left_alt,
+                    size: 16, color: style.textSecondary.withValues(alpha: 0.7)),
+                const SizedBox(width: 6),
+                Text('左滑返回封面',
+                    style: TextStyle(
+                        color: style.textSecondary.withValues(alpha: 0.7),
+                        fontSize: 11)),
+              ],
+            ),
+          ),
+        ],
+      );
 
   /// 宽屏右栏歌词面板：标题「歌词」+ 常驻滚动歌词（当前行 accent 高亮）。
   Widget _lyricsPane({required AppStyle style, required int songId}) => Padding(
@@ -798,7 +919,7 @@ class _SleepSheetState extends ConsumerState<_SleepSheet> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.timer, size: 14, color: style.accent),
+                    Icon(Icons.timer_outlined, size: 14, color: style.accent),
                     const SizedBox(width: 4),
                     Text(
                       remainText ?? '选择时长，到时自动停止播放',
@@ -974,7 +1095,7 @@ class _SleepChip extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.timer, size: 14, color: style.accent),
+          Icon(Icons.timer_outlined, size: 14, color: style.accent),
           const SizedBox(width: 4),
           Text(text, style: TextStyle(color: style.textPrimary, fontSize: 12)),
           const SizedBox(width: 4),
@@ -1002,7 +1123,6 @@ class _ProgressBar extends ConsumerStatefulWidget {
 
 class _ProgressBarState extends ConsumerState<_ProgressBar> {
   double? _dragValue; // 拖拽中的临时值（0-1），松手后 seek。
-  bool _hover = false;
 
   double _fraction(Duration d) {
     if (widget.duration <= Duration.zero) return 0;
@@ -1022,16 +1142,10 @@ class _ProgressBarState extends ConsumerState<_ProgressBar> {
         ref.watch(bufferedPositionStreamProvider).valueOrNull ?? Duration.zero;
     final posF = _dragValue ?? _fraction(position);
     final bufF = _fraction(buffered).clamp(posF, 1.0);
-    final playing =
-        ref.watch(playbackStateProvider).valueOrNull?.playing ?? false;
-    // Apple Music：静止 3pt 细线，hover / 拖拽时加粗到 5pt 并显示播放头。
-    final trackH = (_hover || _dragValue != null) ? 5.0 : 3.0;
-    final showThumb = _hover || _dragValue != null;
+    // 定稿：3pt 细线，紫色已播段 + 常驻白色圆点播放头。
+    final trackH = 3.0;
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: LayoutBuilder(builder: (context, constraints) {
+    return LayoutBuilder(builder: (context, constraints) {
         final w = constraints.maxWidth;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -1082,37 +1196,31 @@ class _ProgressBarState extends ConsumerState<_ProgressBar> {
                           borderRadius:
                               BorderRadius.circular(AMTokens.radiusLine))),
                 ),
-                // 播放头：仅 hover / 拖拽时出现，静态无呼吸。
-                if (showThumb)
-                  Positioned(
-                    left: (w - 10) * posF,
-                    child: _PulseThumb(
-                        color: widget.style.accent, animate: playing),
+                // 播放头：常驻白色圆点。
+                Positioned(
+                  left: (w - 12) * posF,
+                  child: Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFFFFFFFF),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.25),
+                          blurRadius: 3,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
+                    ),
                   ),
+                ),
               ],
             ),
           ),
         );
-      }),
-    );
+      });
   }
-}
-
-/// 播放头：10pt 静态圆点，仅 hover / 拖拽时显示，无呼吸动画。
-class _PulseThumb extends StatelessWidget {
-  final Color color;
-  final bool animate;
-  const _PulseThumb({required this.color, required this.animate});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 10,
-        height: 10,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: color.withValues(alpha: animate ? 1.0 : 0.8),
-        ),
-      );
 }
 
 /// 时间标签：左=当前进度，右=总时长（等宽数字，随主题取色）。
@@ -1194,21 +1302,12 @@ class _CoverLoading extends StatelessWidget {
   }
 }
 
-/// 播放页封面，按设置切两种 Apple Music 呈现
-/// （playbackSettingsProvider.nowPlayingVisual，枚举值与持久化不变）：
-/// - vinylWave（默认）：静态大尺寸圆角专辑封面；
-/// - classic：静态封面 + 背后一层极轻的取色光晕。
-/// 两者均无循环动画；图片未加载/加载失败时显示默认封面（不露黑块）。
+/// 播放页封面：静态大尺寸圆角专辑封面，无循环动画；图片未加载/加载失败时
+/// 显示默认封面（不露黑块）。
 class _AlbumArt extends StatefulWidget {
   final AppStyle style;
   final Uri? artUri;
-  final bool playing;
-  final String visual; // kVisualVinylWave / kVisualClassic
-  const _AlbumArt(
-      {required this.style,
-      required this.artUri,
-      required this.playing,
-      required this.visual});
+  const _AlbumArt({required this.style, required this.artUri});
 
   @override
   State<_AlbumArt> createState() => _AlbumArtState();
@@ -1229,7 +1328,7 @@ class _AlbumArtState extends State<_AlbumArt> {
       ),
     );
     // 封面入场：一次性缩放淡入，静止后不再重复；减少动态效果时瞬时完成。
-    final cover = TweenAnimationBuilder<double>(
+    return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0.92, end: 1.0),
       duration: AMTokens.revealDuration(context),
       curve: Curves.easeOutCubic,
@@ -1242,18 +1341,6 @@ class _AlbumArtState extends State<_AlbumArt> {
         child: SizedBox(width: 300, height: 300, child: img),
       ),
     );
-    // Apple Music：静态大尺寸圆角封面，不做黑胶旋转 / 波形 / 涟漪。
-    // nowPlayingVisual 两项设置仍各有可见差异：标准封面 = 纯封面，
-    // 氛围封面 = 封面背后一层极轻的静态光晕；设置与持久化逻辑不变。
-    if (widget.visual == kVisualClassic) {
-      return _Ripple(
-        color: widget.style.accent,
-        playing: widget.playing,
-        baseRadius: 126,
-        child: cover,
-      );
-    }
-    return cover;
   }
 }
 
@@ -1312,39 +1399,3 @@ class _CoverBackdrop extends StatelessWidget {
   }
 }
 
-/// 封面背后的静态取色光晕（无循环动画），仅「氛围封面」设置下出现。
-class _Ripple extends StatelessWidget {
-  final Color color;
-  final bool playing;
-  final double baseRadius;
-  final Widget child;
-  const _Ripple({
-    required this.color,
-    required this.playing,
-    required this.baseRadius,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) => Stack(
-        alignment: Alignment.center,
-        children: [
-          IgnorePointer(
-            child: Container(
-              width: baseRadius * 2 + 80,
-              height: baseRadius * 2 + 80,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    color.withValues(alpha: playing ? 0.10 : 0.05),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-          child,
-        ],
-      );
-}

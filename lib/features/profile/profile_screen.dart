@@ -4,13 +4,13 @@ import 'package:go_router/go_router.dart';
 import '../../core/styles.dart';
 import '../../core/widgets.dart';
 import '../../providers.dart';
-import '../stats/listen_summary_cards.dart';
+import '../stats/listen_ring_dial.dart';
 
 /// 「我的」页：收听概览 + 二级入口。
 ///
-/// 页面焦点已从「账号」转为「收听」：顶部不再放登录 / 用户资料卡，改为今日 /
-/// 本周 / 本月三张收听卡片（数据来自本地收听统计）；登录与账号绑定收进
-/// 「设置 → 账号管理」，未登录时页面同样完整可用，不再用登录入口打断浏览。
+/// 页面焦点已从「账号」转为「收听」：顶部是今日 / 本周 / 本月三段收听大环，
+/// 数据来自本地收听统计；登录与账号绑定收进「设置 → 账号管理」，
+/// 未登录时页面同样完整可用，不再用登录入口打断浏览。
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -29,14 +29,37 @@ class ProfileScreen extends ConsumerWidget {
             child: ListView(
               padding: sp.listPadding,
               children: [
-                Text('我的',
-                    style: TextStyle(
-                        color: style.textPrimary,
-                        fontSize: AMTokens.displayXL,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: AMTokens.trackingTight)),
-                // 收听概览：三张卡片与「收听统计」页共用同一份数据与版式。
-                const AppSection(child: ListenSummaryCards()),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('我的',
+                          style: TextStyle(
+                              color: style.textPrimary,
+                              fontSize: 30,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -1)),
+                    ),
+                    GestureDetector(
+                      onTap: () => context.push('/settings'),
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: style.surface,
+                          border: Border.all(
+                              color: style.surfaceBorder, width: 0.5),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(Icons.settings_outlined,
+                            color: style.textPrimary, size: 22),
+                      ),
+                    ),
+                  ],
+                ),
+                // 收听概览：大圆环（今日 / 本周 / 本月），中心累计收听。
+                const AppSection(child: ListenRingDial()),
                 // 功能入口：收听统计紧邻设置上方，形成「看数据 → 调设置」的动线。
                 AppSection(
                   child: GlassPanel(
@@ -45,7 +68,7 @@ class ProfileScreen extends ConsumerWidget {
                       children: [
                         _EntryTile(
                           style: style,
-                          icon: Icons.history,
+                          icon: Icons.history_outlined,
                           title: '最近播放',
                           subtitle: '本地历史记录，最多 100 条',
                           onTap: () => context.push('/history'),
@@ -53,7 +76,7 @@ class ProfileScreen extends ConsumerWidget {
                         ),
                         _EntryTile(
                           style: style,
-                          icon: Icons.insights_rounded,
+                          icon: Icons.insights_outlined,
                           title: '收听统计',
                           subtitle: '趋势图表 · 周月汇总 · 每日明细',
                           onTap: () => context.push('/listen-stats'),
@@ -65,14 +88,6 @@ class ProfileScreen extends ConsumerWidget {
                           title: '下载管理',
                           subtitle: '批量下载任务与进度',
                           onTap: () => context.push('/downloads'),
-                          showDivider: true,
-                        ),
-                        _EntryTile(
-                          style: style,
-                          icon: Icons.settings_outlined,
-                          title: '设置',
-                          subtitle: '界面风格、音质与账号管理',
-                          onTap: () => context.push('/settings'),
                         ),
                       ],
                     ),

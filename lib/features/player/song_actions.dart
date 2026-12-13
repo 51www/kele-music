@@ -150,8 +150,8 @@ class _SongActionsSheet extends ConsumerWidget {
         favited ? '取消收藏' : '收藏'
       ),
       (_Action.download, Icons.download_outlined, '下载'),
-      (_Action.addToPlaylist, Icons.library_add_rounded, '添加到歌单'),
-      (_Action.addToQueue, Icons.playlist_add_rounded, '加入播放列表'),
+      (_Action.addToPlaylist, Icons.library_add_outlined, '添加到歌单'),
+      (_Action.addToQueue, Icons.playlist_add_outlined, '加入播放列表'),
       (_Action.info, Icons.info_outline_rounded, '查看歌曲信息'),
     ];
 

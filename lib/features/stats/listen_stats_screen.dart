@@ -323,53 +323,111 @@ class _ListenBarChart extends StatelessWidget {
                   // 7 天模式柱顶带数值标签，预留 14px；30 天模式不标数值。
                   final labelSpace = dense ? 0.0 : 14.0;
                   final maxBar = math.max(6.0, cons.maxHeight - labelSpace);
+                  final levels = [0.25, 0.5, 0.75, 1.0];
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final p in points)
-                        Expanded(
-                          child: Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: dense ? 1 : 4),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
+                      // 纵轴刻度列：按 1/4 档位标注时长。
+                      SizedBox(
+                        width: 34,
+                        child: Stack(
+                          children: [
+                            for (final f in levels)
+                              Positioned(
+                                bottom: f * maxBar - 5,
+                                left: 0,
+                                right: 0,
+                                child: Text(
+                                  formatListenDuration(
+                                          (maxSeconds * f).round())
+                                      .compact,
+                                  textAlign: TextAlign.right,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: style.textSecondary
+                                        .withValues(alpha: 0.8),
+                                    fontSize: 9,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures()
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Stack(
+                          children: [
+                            // 横向网格线（与纵轴刻度对齐）。
+                            for (final f in levels)
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: f * maxBar,
+                                child: Container(
+                                    height: 0.5,
+                                    color: style.surfaceBorder
+                                        .withValues(alpha: 0.4)),
+                              ),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                if (!dense && p.seconds > 0)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 3),
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        formatListenDuration(p.seconds).compact,
-                                        maxLines: 1,
-                                        style: TextStyle(
-                                          color: dayKey(p.date) == todayKey
-                                              ? style.accent
-                                              : style.textSecondary,
-                                          fontSize: 9.5,
-                                          height: 1,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures()
-                                          ],
-                                        ),
+                                for (final p in points)
+                                  Expanded(
+                                    child: Padding(
+                                      padding: EdgeInsets.symmetric(
+                                          horizontal: dense ? 1 : 4),
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.end,
+                                        children: [
+                                          if (!dense && p.seconds > 0)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                  bottom: 3),
+                                              child: FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  formatListenDuration(
+                                                          p.seconds)
+                                                      .compact,
+                                                  maxLines: 1,
+                                                  style: TextStyle(
+                                                    color: dayKey(p.date) ==
+                                                            todayKey
+                                                        ? style.accent
+                                                        : style.textSecondary,
+                                                    fontSize: 9.5,
+                                                    height: 1,
+                                                    fontFeatures: const [
+                                                      FontFeature.tabularFigures()
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          _Bar(
+                                            style: style,
+                                            height: p.seconds == 0
+                                                ? 0
+                                                : math.max(
+                                                    4,
+                                                    (p.seconds / maxSeconds) *
+                                                        maxBar *
+                                                        t),
+                                            today: dayKey(p.date) == todayKey,
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
-                                _Bar(
-                                  style: style,
-                                  height: p.seconds == 0
-                                      ? 0
-                                      : math.max(
-                                          4,
-                                          (p.seconds / maxSeconds) *
-                                              maxBar *
-                                              t),
-                                  today: dayKey(p.date) == todayKey,
-                                ),
                               ],
                             ),
-                          ),
+                          ],
                         ),
+                      ),
                     ],
                   );
                 },

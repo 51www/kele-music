@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -141,7 +140,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
       );
 
   Widget _rowTrailing(Song s, AppStyle style) => PopupMenuButton<_RowAction>(
-        icon: Icon(Icons.more_vert, color: style.textSecondary, size: 20),
+        icon: Icon(Icons.more_vert_outlined, color: style.textSecondary, size: 20),
         padding: EdgeInsets.zero,
         splashRadius: 18,
         color: Color.alphaBlend(style.surface, style.bgBottom),
@@ -153,9 +152,9 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
         itemBuilder: (c) => [
           _menuItem(style, Icons.favorite_border, '收藏', _RowAction.favorite),
           _menuItem(style, Icons.download_outlined, '下载', _RowAction.download),
-          _menuItem(style, Icons.library_add_rounded, '添加到歌单',
+          _menuItem(style, Icons.library_add_outlined, '添加到歌单',
               _RowAction.addToPlaylist),
-          _menuItem(style, Icons.add, '下首播放', _RowAction.playNext),
+          _menuItem(style, Icons.add_outlined, '下首播放', _RowAction.playNext),
         ],
       );
 
@@ -195,7 +194,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
             SizedBox(height: AppSpacing.of(context).block),
             OutlinedButton.icon(
               onPressed: _load,
-              icon: Icon(Icons.refresh, color: style.textSecondary),
+              icon: Icon(Icons.refresh_outlined, color: style.textSecondary),
               label: Text('重试', style: TextStyle(color: style.textSecondary)),
             ),
           ],
@@ -246,152 +245,103 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
         ),
       );
 
-  /// Hero：封面压暗铺底 + 返回 + 眉标 / 专辑名 / 艺人·发行。
-  /// 与歌单页同高同结构，但信息层不写「播放量 · 曲目数」。
+  /// 头部：居中方形封面卡 + 专辑名 / 艺人·发行 + 播放专辑胶囊。
   Widget _hero(AppStyle style, bool fav) {
     final sp = AppSpacing.of(context);
     final meta = _meta;
     return SliverToBoxAdapter(
       child: meta == null
           ? const SizedBox(height: 120)
-          : Stack(
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                SizedBox(
-                  height: 240,
-                  width: double.infinity,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // 背景虚化成氛围层，与左下角清晰缩略封面拉开层次，
-                      // 避免同一张封面在 Hero 里重复出现两次。
-                      ImageFiltered(
-                        imageFilter: ui.ImageFilter.blur(
-                            sigmaX: AMTokens.backdropBlur,
-                            sigmaY: AMTokens.backdropBlur),
-                        child: SafeNetworkImage(
-                            url: meta.picUrl, fit: BoxFit.cover),
-                      ),
-                      DecoratedBox(
-                          decoration: BoxDecoration(gradient: style.scrim)),
-                      // 额外中性压暗：浅色封面下白字仍可读。
-                      Container(color: Colors.black.withValues(alpha: 0.18)),
-                    ],
-                  ),
-                ),
-                Positioned(
-                  top: 4,
-                  left: 4,
-                  right: 4,
-                  child: Row(
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.arrow_back, color: Colors.white),
-                        style: IconButton.styleFrom(
-                            backgroundColor:
-                                Colors.black.withValues(alpha: 0.30)),
-                        onPressed: () => context.pop(),
-                      ),
-                      const Spacer(),
-                      // 收藏专辑：与歌单页的收藏入口同构（半透明圆形底座），
-                      // 白色镂空图标叠在浅色封面上仍可读。
-                      IconButton(
-                        icon: Icon(
-                          fav ? Icons.bookmark : Icons.bookmark_border,
-                          color: fav ? style.accent : Colors.white,
-                        ),
-                        tooltip: fav ? '取消收藏专辑' : '收藏专辑',
-                        style: IconButton.styleFrom(
-                            backgroundColor:
-                                Colors.black.withValues(alpha: 0.30)),
-                        onPressed: () async {
-                          // 云端（/album/sub）或本机收藏：乐观更新，
-                          // 失败回滚并提示。
-                          final notifier =
-                              ref.read(favoriteAlbumsProvider.notifier);
-                          final wasFav = notifier.isFavorite(meta.id);
-                          try {
-                            await notifier.toggle(meta);
-                            if (mounted) {
-                              showAppToast(
-                                  context,
-                                  ref,
-                                  wasFav
-                                      ? '已取消收藏「${meta.name}」'
-                                      : '已收藏「${meta.name}」');
-                            }
-                          } catch (e) {
-                            if (mounted) showErrorToast(context, ref, e);
+                // 顶部栏：返回 + 居中标题 + 收藏圆钮。
+                Row(
+                  children: [
+                    IconButton(
+                        icon: Icon(Icons.arrow_back,
+                            color: style.textPrimary),
+                        onPressed: () => context.pop()),
+                    Expanded(
+                      child: Text('专辑',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              color: style.textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600)),
+                    ),
+                    GestureDetector(
+                      onTap: () async {
+                        final notifier =
+                            ref.read(favoriteAlbumsProvider.notifier);
+                        final wasFav = notifier.isFavorite(meta.id);
+                        try {
+                          await notifier.toggle(meta);
+                          if (mounted) {
+                            showAppToast(
+                                context,
+                                ref,
+                                wasFav
+                                    ? '已取消收藏「${meta.name}」'
+                                    : '已收藏「${meta.name}」');
                           }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                Positioned(
-                  left: sp.gutter,
-                  right: sp.gutter,
-                  bottom: sp.block,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(AMTokens.radiusArt),
-                        child: SafeNetworkImage(
-                            url: meta.picUrl,
-                            width: 88,
-                            height: 88,
-                            fit: BoxFit.cover),
-                      ),
-                      SizedBox(width: sp.block),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // 眉标：结构红竖块编码「这是一张专辑」。
-                            Row(
-                              children: [
-                                Container(
-                                    width: AMTokens.signalIndicator,
-                                    height: 12,
-                                    color: AMTokens.signal),
-                                const SizedBox(width: 6),
-                                Text(
-                                  meta.subType.isEmpty
-                                      ? '专辑'
-                                      : meta.subType.toUpperCase(),
-                                  style: TextStyle(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.85),
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 1.0),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(meta.name,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.8,
-                                    height: 1.2)),
-                            const SizedBox(height: 6),
-                            Text(
-                                '${meta.artistName.isEmpty ? '未知艺人' : meta.artistName} · ${meta.publishLabel}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.78),
-                                    fontSize: 12)),
-                          ],
+                        } catch (e) {
+                          if (mounted) showErrorToast(context, ref, e);
+                        }
+                      },
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: style.surface,
+                          border: Border.all(
+                              color: style.surfaceBorder, width: 0.5),
                         ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                            fav ? Icons.favorite : Icons.favorite_border,
+                            color: fav ? style.accent : style.textPrimary,
+                            size: 22),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
+                SizedBox(height: sp.block),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: SafeNetworkImage(
+                      url: meta.picUrl, width: 160, height: 160, fit: BoxFit.cover),
+                ),
+                SizedBox(height: sp.block),
+                Text(meta.name,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: style.textPrimary,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5)),
+                SizedBox(height: sp.inline),
+                Text(
+                    meta.artistName.isEmpty ? '未知艺人' : meta.artistName,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: style.textSecondary, fontSize: 13)),
+                SizedBox(height: AppSpacing.xxs),
+                Text(
+                    '${meta.publishLabel.isEmpty ? '专辑' : meta.publishLabel} · ${_songs.length} 首曲目',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: style.textSecondary, fontSize: 12)),
+                if (meta.description.trim().isNotEmpty) ...[
+                  SizedBox(height: AppSpacing.xxs),
+                  Text(meta.description.trim(),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: style.textSecondary, fontSize: 12)),
+                ],
               ],
             ),
     );
@@ -439,7 +389,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(style.uiRadius)),
               ),
-              child: const Icon(Icons.shuffle, size: 20),
+              child: const Icon(Icons.shuffle_outlined, size: 20),
             ),
           ],
         ),
@@ -464,20 +414,11 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Container(
-                    width: AMTokens.signalBar,
-                    height: 16,
-                    color: AMTokens.signal),
-                const SizedBox(width: 8),
-                Text('专辑简介',
-                    style: TextStyle(
-                        color: style.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700)),
-              ],
-            ),
+            Text('专辑简介',
+                style: TextStyle(
+                    color: style.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             GestureDetector(
               onTap: collapsible ? toggle : null,
@@ -513,9 +454,6 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
         padding: EdgeInsets.fromLTRB(sp.gutter, 0, sp.gutter, sp.inline),
         child: Row(
           children: [
-            Container(
-                width: AMTokens.signalBar, height: 18, color: AMTokens.signal),
-            const SizedBox(width: 8),
             Text('曲目',
                 style: TextStyle(
                     color: style.textPrimary,

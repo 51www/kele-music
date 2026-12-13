@@ -219,7 +219,7 @@ class _LocalPlaylistDetailScreenState
                 ),
                 const Expanded(
                   child: EmptyState(
-                      icon: Icons.speaker,
+                      icon: Icons.speaker_outlined,
                       title: '歌单不存在或已删除',
                       hint: '回到「本地」查看其它歌单'),
                 ),
@@ -260,7 +260,7 @@ class _LocalPlaylistDetailScreenState
                             ),
                             const Spacer(),
                             PopupMenuButton<_DetailAction>(
-                              icon: Icon(Icons.more_vert,
+                              icon: Icon(Icons.more_vert_outlined,
                                   color: style.textSecondary, size: 20),
                               padding: EdgeInsets.zero,
                               splashRadius: 18,
@@ -286,7 +286,7 @@ class _LocalPlaylistDetailScreenState
                               itemBuilder: (c) => [
                                 _menuItem(style, Icons.edit_outlined, '重命名',
                                     _DetailAction.rename),
-                                _menuItem(style, Icons.playlist_add, '添加歌曲',
+                                _menuItem(style, Icons.playlist_add_outlined, '添加歌曲',
                                     _DetailAction.addSongs),
                                 _menuItem(
                                     style,
@@ -309,7 +309,7 @@ class _LocalPlaylistDetailScreenState
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(color: style.surfaceBorder),
                               ),
-                              child: Icon(Icons.speaker,
+                              child: Icon(Icons.speaker_outlined,
                                   color: style.accent, size: 32),
                             ),
                             SizedBox(width: sp.block),
@@ -368,7 +368,7 @@ class _LocalPlaylistDetailScreenState
                         const SizedBox(width: AppSpacing.md),
                         _iconButton(
                           style: style,
-                          icon: Icons.shuffle,
+                          icon: Icons.shuffle_outlined,
                           tooltip: '随机播放',
                           onPressed: songs.isEmpty || _busy
                               ? null
@@ -377,7 +377,7 @@ class _LocalPlaylistDetailScreenState
                         const SizedBox(width: AppSpacing.md),
                         _iconButton(
                           style: style,
-                          icon: Icons.playlist_add,
+                          icon: Icons.playlist_add_outlined,
                           tooltip: '添加歌曲',
                           onPressed: _addSongs,
                         ),
@@ -415,7 +415,7 @@ class _LocalPlaylistDetailScreenState
                                   BorderRadius.circular(style.uiRadius),
                             ),
                           ),
-                          icon: Icon(Icons.playlist_add,
+                          icon: Icon(Icons.playlist_add_outlined,
                               size: 18, color: style.accent),
                           label: const Text('添加歌曲'),
                         ),

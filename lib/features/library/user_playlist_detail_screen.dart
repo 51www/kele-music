@@ -159,7 +159,7 @@ class _UserPlaylistDetailScreenState
                                 color: style.textSecondary, fontSize: 12.5)),
                       ),
                       PopupMenuButton<_PageAction>(
-                        icon: Icon(Icons.more_vert,
+                        icon: Icon(Icons.more_vert_outlined,
                             color: style.textSecondary, size: 20),
                         padding: EdgeInsets.zero,
                         splashRadius: 18,
@@ -193,7 +193,7 @@ class _UserPlaylistDetailScreenState
                           children: [
                             SizedBox(height: sp.section),
                             const EmptyState(
-                                icon: Icons.queue_music,
+                                icon: Icons.queue_music_outlined,
                                 title: '歌单是空的',
                                 hint: '在歌曲或专辑页通过 ⋮ 菜单「添加到歌单」加入'),
                           ],
