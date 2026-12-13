@@ -9,8 +9,8 @@ import '../../providers.dart';
 import '../player/play_utils.dart' as play;
 import '../player/song_actions.dart';
 
-/// 搜索结果分类：单曲 / 歌单（共用 /cloudsearch，仅 type 不同）。
-enum _SearchKind { songs, playlists }
+/// 搜索结果分类：单曲 / 歌单 / 播客（共用 /cloudsearch，仅 type 不同）。
+enum _SearchKind { songs, playlists, podcasts }
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -24,6 +24,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   _SearchKind _kind = _SearchKind.songs;
   List<Song> _songs = [];
   List<Playlist> _playlists = [];
+  List<Podcast> _podcasts = [];
   String _query = '';
   bool _loading = false;
   String? _error;
@@ -53,14 +54,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       if (reset) {
         _songs = [];
         _playlists = [];
+        _podcasts = [];
       }
     });
     try {
       final api = ref.read(apiProvider);
-      if (_kind == _SearchKind.songs) {
-        _songs = await api.search(kw);
-      } else {
-        _playlists = await api.searchPlaylists(kw);
+      switch (_kind) {
+        case _SearchKind.songs:
+          _songs = await api.search(kw);
+        case _SearchKind.playlists:
+          _playlists = await api.searchPlaylists(kw);
+        case _SearchKind.podcasts:
+          _podcasts = await api.searchPodcasts(kw);
       }
     } catch (e) {
       _error = e is ApiException ? e.userMessage : e.toString();
@@ -72,8 +77,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   void _switchKind(_SearchKind kind) {
     if (kind == _kind) return;
     setState(() => _kind = kind);
-    final list = kind == _SearchKind.songs ? _songs : _playlists;
-    if (list.isEmpty && _query.isNotEmpty) _fetch(_query);
+    final empty = switch (kind) {
+      _SearchKind.songs => _songs.isEmpty,
+      _SearchKind.playlists => _playlists.isEmpty,
+      _SearchKind.podcasts => _podcasts.isEmpty,
+    };
+    if (empty && _query.isNotEmpty) _fetch(_query);
   }
 
   void _clearInput() {
@@ -81,6 +90,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     setState(() {
       _songs = [];
       _playlists = [];
+      _podcasts = [];
       _query = '';
       _error = null;
     });
@@ -156,12 +166,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     ),
                   ),
                   SizedBox(height: sp.inline),
-                  // 分类切换：单曲 / 歌单。
+                  // 分类切换：单曲 / 歌单 / 播客。
                   Row(
                     children: [
                       _kindChip(style, '单曲', _SearchKind.songs),
                       const SizedBox(width: 8),
                       _kindChip(style, '歌单', _SearchKind.playlists),
+                      const SizedBox(width: 8),
+                      _kindChip(style, '播客', _SearchKind.podcasts),
                     ],
                   ),
                   if (_loading)
@@ -180,9 +192,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                 color: Colors.redAccent, fontSize: 13))),
                   Expanded(
                     child: _query.isNotEmpty
-                        ? (_kind == _SearchKind.songs
-                            ? _buildResults(style)
-                            : _buildPlaylistResults(style))
+                        ? switch (_kind) {
+                            _SearchKind.songs => _buildResults(style),
+                            _SearchKind.playlists =>
+                              _buildPlaylistResults(style),
+                            _SearchKind.podcasts =>
+                              _buildPodcastResults(style),
+                          }
                         : _buildIdle(style, history, hots),
                   ),
                 ],
@@ -412,6 +428,48 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           trailing: Icon(Icons.chevron_right,
               color: style.textSecondary, size: 20),
           onTap: () => context.push('/playlist/${p.id}'),
+        );
+      },
+    );
+  }
+
+  /// 播客搜索结果：封面 + 名称 + 主播/期数，点击进播客详情。
+  Widget _buildPodcastResults(AppStyle style) {
+    if (_podcasts.isEmpty && !_loading) {
+      return EmptyState(
+          icon: Icons.search_off,
+          title: '没有找到「$_query」相关播客',
+          hint: '换个关键词试试');
+    }
+    return ListView.separated(
+      padding: AppSpacing.of(context).scrollPadding,
+      itemCount: _podcasts.length,
+      separatorBuilder: (_, __) => Divider(
+          color: style.textSecondary.withValues(alpha: 0.12),
+          height: 1,
+          indent: AppSpacing.micro),
+      itemBuilder: (c, i) {
+        final p = _podcasts[i];
+        return ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: AppSpacing.micro),
+          leading: CoverImage(
+              url: p.coverUrl,
+              size: 52,
+              radius: BorderRadius.circular(style.uiRadius / 2)),
+          title: Text(p.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: style.textPrimary)),
+          subtitle: Text(
+              p.subtitle.isEmpty
+                  ? '${fmtCount(p.subCount)} 订阅'
+                  : '${p.subtitle} · ${fmtCount(p.subCount)} 订阅',
+              maxLines: 1,
+              style: TextStyle(color: style.textSecondary, fontSize: 12)),
+          trailing: Icon(Icons.chevron_right,
+              color: style.textSecondary, size: 20),
+          onTap: () => context.push('/podcast/${p.id}'),
         );
       },
     );

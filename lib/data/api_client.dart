@@ -486,4 +486,96 @@ class NcmApi {
     final hasMore = hot ? false : (d['more'] == true);
     return CommentPage(total: total, comments: comments, hasMore: hasMore);
   }
+
+  // ---- 播客（/dj/*，公开收听内容） ----
+
+  /// 推荐播客：/dj/recommend 的 djRadios[]（无需登录）。
+  Future<List<Podcast>> recommendPodcasts({bool bustCache = false}) async {
+    final d = await get('/dj/recommend', null, true, bustCache);
+    return _podcastList(d['djRadios']);
+  }
+
+  /// 热门播客：/dj/hot 的 djRadios[]，支持 limit/offset 翻页（无需登录）。
+  Future<List<Podcast>> hotPodcasts(
+      {int limit = 30, int offset = 0, bool bustCache = false}) async {
+    final d = await get('/dj/hot', {'limit': limit, 'offset': offset}, true,
+        bustCache);
+    return _podcastList(d['djRadios']);
+  }
+
+  /// 播客搜索：/cloudsearch type=1009 的 result.djRadios[]（无需登录）。
+  Future<List<Podcast>> searchPodcasts(String keyword,
+      {int limit = 30, int offset = 0}) async {
+    final d = await get('/cloudsearch', {
+      'keywords': keyword,
+      'type': 1009,
+      'limit': limit,
+      'offset': offset,
+    });
+    return _podcastList(d['result']?['djRadios']);
+  }
+
+  /// 播客分类：/dj/catelist 的 categories[]（无需登录，固定 19 个）。
+  Future<List<PodcastCategory>> podcastCategories() async {
+    final d = await get('/dj/catelist');
+    final list = d['categories'] as List? ?? const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(PodcastCategory.fromJson)
+        .toList();
+  }
+
+  /// 分类下的播客：/dj/recommend/type 的 djRadios[]。
+  /// 注意：该端点忽略 limit/offset，每个分类固定返回约 10 个，无法翻页。
+  Future<List<Podcast>> podcastsByCategory(int type,
+      {int limit = 30}) async {
+    final d = await get('/dj/recommend/type', {'type': type, 'limit': limit});
+    return _podcastList(d['djRadios']);
+  }
+
+  /// 播客详情：/dj/detail 的 data（含 subed 订阅态，需登录才有真实值）。
+  Future<PodcastDetail> podcastDetail(int rid) async {
+    final d = await get('/dj/detail', {'rid': rid});
+    final data = d['data'] as Map<String, dynamic>? ?? <String, dynamic>{};
+    return PodcastDetail.fromJson(data);
+  }
+
+  /// 播客节目列表：/dj/program 的 count + programs[]。
+  /// [asc]=false 按最新在前，true 按最早在前。
+  Future<EpisodePage> podcastPrograms(int rid,
+      {int limit = 30, int offset = 0, bool asc = false}) async {
+    final d = await get('/dj/program', {
+      'rid': rid,
+      'limit': limit,
+      'offset': offset,
+      'asc': asc,
+    });
+    final list = d['programs'] as List? ?? [];
+    final episodes = list
+        .whereType<Map<String, dynamic>>()
+        .map((e) => Episode.fromJson(e, fallbackPodcastId: rid))
+        .toList();
+    return EpisodePage(total: d['count'] ?? 0, episodes: episodes);
+  }
+
+  /// 订阅/取消订阅播客（需登录）。t=1 订阅，t=0 取消。
+  /// 业务码 501/502 表示服务端状态已一致，由调用方按幂等成功处理。
+  Future<void> subscribePodcast(int rid, {required bool subscribe}) async {
+    await post('/dj/sub', {'rid': rid, 't': subscribe ? 1 : 0});
+  }
+
+  /// 已订阅的播客列表（需登录）：/dj/sublist 的 djRadios[]。
+  /// 重拉必须破缓存，否则会「订阅成功但列表没变」。
+  Future<List<Podcast>> subscribedPodcasts({bool bustCache = true}) async {
+    final d = await get('/dj/sublist', {'limit': 200}, true, bustCache);
+    return _podcastList(d['djRadios']);
+  }
+
+  List<Podcast> _podcastList(dynamic raw) {
+    final list = raw as List? ?? const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(Podcast.fromJson)
+        .toList();
+  }
 }

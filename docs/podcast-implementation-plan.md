@@ -1,90 +1,60 @@
-# 播客功能实现方案（V1：搜索 + 推荐 + 收听 + 收藏）
+# 播客功能实现说明（V1 已落地）
 
-> 依据：api-enhanced 接口文档 + 对现有网关 `https://37otdxlfc97vl1rnget.traesite.cn` 的实测（2026-12-13）
-> 关联：`docs/podcast-news-research.md`（RSS 长期方案，本期不做）
+> 更新：2026-12-13 · 依据接口文档 + 网关实测 + 当前实现
+> 关联：`docs/podcast-news-research.md`（RSS 长期方案，未采用）
 
 ---
 
-## 0. 本期范围
+## 1. 最终形态
 
-**做**：播客推荐列表、播客搜索、播客详情 + 节目列表、点进去收听、收藏播客。
+不改底部导航（不新增「播客」Tab），全部挂在现有「现在听」页上：
 
-**不做**（明确砍掉）：创作者工作台（`voicelist/*`）、上传声音、声音排序/删除、评论、单集歌词、下载离线、分类频道页、RSS 源。
-
-| 判断 | 内容 |
+| 位置 | 内容 |
 | --- | --- |
-| 用哪套接口 | `/dj/*`（公开收听）+ `/cloudsearch?type=1009`（搜索）。匿名可用，登录后多出收藏 |
-| 播放层改动 | 不加。写 `Episode → Song` 适配器，节目直接进现有 `just_audio + audio_service` 队列 |
-| 收藏语义 | 网易云只有「订阅电台」这一个动作（`/dj/sub`），UI 上按你的说法叫「收藏」。**单集没有收藏接口**，所以收藏粒度是播客 |
-| 改动量 | 约 1–1.5 天；3 个新文件 + 6 处修改 |
+| 发现页「推荐歌单」 | 由纵向玻璃横条改为**横向卡片**，向左滑动浏览，右上角「更多」不变 |
+| 发现页「推荐播客」 | 新增板块，横滑展示 8 个推荐播客，右上角「更多」进分类列表 |
+| 全部播客页 `/all-podcasts` | 分类浏览：顶部「热门推荐 / 19 个分类」chips，网格分页（无搜索框） |
+| 播客详情页 `/podcast/:id` | 头部信息 + 订阅 + 播放全部 + 节目分页列表 |
+| 播放 | 复用现有播放器：节目列表转成 Song 队列，点任意一期即播 |
+
+交互约定：播客只做**订阅**（网易云的 `订阅电台`），不做单集收藏。
+
+补充（V1.1 调整）：
+- 搜索页在「单曲 / 歌单」之外增加「播客」页签，走 `/cloudsearch?type=1009`，点击进详情。
+- 播放页音源加载态不再画圆形底板，只留 spinner + 「正在获取音源…」文字（带阴影保证浅色封面可读）。
+- 分类浏览的取舍：`/dj/recommend/type` 每类固定约 10 个且忽略 `limit/offset`，所以「全部播客」= 热门可翻页 + 各分类固定 10 个；要无限流式浏览只能换内容源（RSS）或走搜索。
 
 ---
 
-## 1. 页面与入口
+## 2. 接口选型
 
-### 入口
+| 能力 | 接口 | 登录 |
+| --- | --- | --- |
+| 推荐播客 | `/dj/recommend` → `djRadios[]` | 否 |
+| 热门播客 | `/dj/hot?limit=&offset=` | 否 |
+| 播客搜索 | `/cloudsearch?type=1009` → `result.djRadios[]` | 否 |
+| 播客详情 | `/dj/detail?rid=` → `data`（含 `subed`） | 否（`subed` 需登录才准） |
+| 节目列表 | `/dj/program?rid=&limit=&offset=&asc=` → `count + programs[]` | 否 |
+| 订阅/取消 | `/dj/sub?rid=&t=1/0` | **是** |
+| 已订阅列表 | `/dj/sublist` → `djRadios[]` | **是** |
+| 音频直链 | `/song/url/v1?id=<mainSongId>` | 否 |
 
-底部导航加「播客」：现在听 / **播客** / 资料库 / 我的（搜索仍由 AppShell 顶部入口进入，dock 里继续隐藏）。
-
-> `app_shell.dart` 的 `_items`、`paths`、`_indexFor()` 三处按索引对应，加 tab 必须同步改；dock 里用 `if (i != 1)` 隐藏搜索项，插入后要改成新的隐藏索引，否则会把播客项藏掉。
-
-### 1.1 播客首页 `/podcasts`
-
-从上到下，每块独立加载、单块失败不影响整页：
-
-1. **搜索框**：输入即切到搜索结果（同一页面内切换，不新增路由）
-2. **我的收藏**：`/dj/sublist`，横滑卡片；未登录整块隐藏，给一条「登录后可收藏」轻提示
-3. **推荐播客**：`/dj/recommend`，横滑大卡（封面 + 名称 + 主播 + 一句推荐语）
-4. **热门播客**：`/dj/hot`，两列网格（封面 + 名称 + 期数/订阅数）
-
-搜索态：`/cloudsearch?type=1009&keywords=`，结果复用同一个播客卡；空结果给中性空态 + 「换个关键词试试」。
-
-### 1.2 播客详情 `/podcast/:rid`
-
-- 头部：封面、名称、主播头像 + 昵称、订阅数、节目数、简介（3 行折叠）
-- **收藏按钮**：`/dj/sub?rid=&t=1/0`，登录才可点；未登录点击引导登录
-- **播放全部**：取当前节目列表 → 转 Song → `playQueue`
-- 节目列表：56pt 方形封面 + 标题两行 + `12-08 · 48 分钟 · 2.3 万播放`
-- 分页：`limit=30`，滚动到底加载更多，用返回的 `count` 判断 `hasMore`
-- 点击单集：直接起播并打开播放页（复用 `playAndOpen`），整个节目列表作为队列
-
-> 详情页放在 `ShellRoute` 内（保留播放条）。V1 不做单集详情页。
+**没采用的**：`voicelist/*`（创作者工作台，作用域只覆盖自己名下的播客）、分类频道页（推荐 + 热门已够覆盖发现）、单集评论、单集续听。
 
 ---
 
-## 2. 数据层
+## 3. 关键实现
 
-### 2.1 模型（`lib/data/models.dart` 追加）
+### 3.1 两个 id 不能混
 
-```dart
-class Podcast {
-  final int id;
-  final String name;
-  final String coverUrl;
-  final String description;
-  final String djName;
-  final String djAvatar;
-  final int programCount;
-  final int subCount;
-  final int playCount;
-  final String? rcmdText;
-}
+`/dj/program` 每条节目同时有 `programId` 和 `mainSong.id`：
 
-class Episode {
-  final int programId;   // /dj/program 的 id
-  final int mainSongId;  // /song/url 与播放队列用这个
-  final int podcastId;
-  final String name;
-  final String coverUrl;
-  final int duration;    // 毫秒
-  final int createTime;  // 毫秒
-  final int listenerCount;
-}
-```
+- `programId`：节目维度（详情、评论、排序）；
+- `mainSong.id`：`/song/url` 入参、播放队列主键。
 
-**两个 id 不能混**：`programId` 只用于节目维度（以后做评论/详情）；`mainSongId` 才是 `/song/url/v1` 的入参和播放队列主键。节目对象里的 `mp3Url` 已失效，不能用。
+节目自带的 `mp3Url` 已失效，不能用来播放。
 
-### 2.2 `Episode → Song`
+### 3.2 Episode → Song 适配器
 
 ```dart
 Song toSong() => Song(
@@ -97,125 +67,71 @@ Song toSong() => Song(
 );
 ```
 
-`Song.album.id` 取负的 podcastId，与真实专辑 id 天然隔离；播放页、锁屏、通知自然显示「单集名 / 播客名」。
+`album.id` 取负的 podcastId，与真实专辑 id 空间隔离：锁屏、通知、播放页、队列快照、播放历史都能自然区分播客与歌曲，**播放内核零改动**。
 
-### 2.3 `NcmApi` 新增（`lib/data/api_client.dart`）
-
-| 方法 | 端点 | 用途 |
-| --- | --- | --- |
-| `recommendPodcasts()` | `/dj/recommend` | 推荐列表 |
-| `hotPodcasts({limit})` | `/dj/hot` | 热门列表 |
-| `searchPodcasts(keyword, {limit, offset})` | `/cloudsearch?type=1009` | 搜索，解析 `result.djRadios[]` |
-| `podcastDetail(rid)` | `/dj/detail?rid=` | 详情（含 `subed` 收藏态） |
-| `podcastPrograms(rid, {limit, offset, asc})` | `/dj/program?rid=` | 返回 `count + programs[]` |
-| `subscribePodcast(rid, {required bool subscribe})` | `/dj/sub?rid=&t=1/0` | 收藏/取消 |
-| `subscribedPodcasts({bustCache})` | `/dj/sublist` | 我的收藏 |
-
-约定：内容类不吃 `bustCache`；收藏后重拉收藏列表必须 `bustCache: true`，否则命中网关 120s 缓存会「收藏成功但列表没变」。重复收藏的业务码按现有 `subscribePlaylist` 的做法容忍为幂等成功。
-
-### 2.4 Providers（`lib/providers.dart`）
-
-| Provider | 类型 | 说明 |
-| --- | --- | --- |
-| `podcastHomeProvider` | `FutureProvider.autoDispose` | 并行拉 recommend + hot，单点失败降级隐藏该块 |
-| `podcastDetailProvider` | `FutureProvider.family<PodcastDetail,int>` | 详情 + 收藏态 |
-| `podcastProgramsProvider` | `StateNotifierProvider.autoDispose.family` | 分页 + `hasMore` + 追加 |
-| `podcastSearchProvider` | `FutureProvider.autoDispose.family<List<Podcast>,String>` | 搜索 |
-| `favoritePodcastsProvider` | `StateNotifierProvider` | 登录走 `/dj/sublist`；未登录返回空并标记 `needLogin`（本期不做本地收藏） |
-
-收藏按钮交互沿用现有歌单收藏：点击立即翻转本地态 → 调接口 → 失败回滚 + 轻提示（`buildAppSnackBar`）。
-
----
-
-## 3. 播放
-
-零改造：`playQueue(ref, episodes.map((e) => e.toSong()).toList(), index)`。
-
-- 队列里歌曲与播客混排不会出错（Song 结构一致）。
-- 长音频时长格式化补一个 `h:mm:ss` 分支。
-- V1 不做单集续听进度，冷启动恢复沿用现有 `QueueSnapshotStore`（队列快照会带上这一集和断点）。
-
----
-
-## 4. 路由
-
-```dart
-GoRoute(path: '/podcasts', builder: (c, s) => const PodcastScreen()),
-GoRoute(path: '/podcast/:rid',
-    builder: (c, s) => PodcastDetailScreen(rid: s.pathParameters['rid'] ?? '')),
-```
-
-两条都在 `ShellRoute` 内，保留播放条与底部导航。
-
----
-
-## 5. 文件清单
+### 3.3 新增 / 修改文件
 
 **新增**
 
 ```
-lib/features/podcast/podcast_screen.dart          首页（推荐/热门/搜索/我的收藏）
-lib/features/podcast/podcast_detail_screen.dart   详情 + 节目列表
-lib/features/podcast/podcast_widgets.dart         播客卡 / 单集行 / 空态
+lib/features/podcast/podcast_widgets.dart        播客卡 / 单集行 / 时长与日期格式化
+lib/features/podcast/all_podcasts_screen.dart    全部播客：分类 chips + 热门分页
+lib/features/podcast/podcast_detail_screen.dart  详情 + 订阅 + 节目分页
 ```
 
 **修改**
 
 | 文件 | 改动 |
 | --- | --- |
-| `lib/data/models.dart` | `Podcast`、`Episode`、`Episode.toSong()` |
-| `lib/data/api_client.dart` | 7 个方法 |
-| `lib/providers.dart` | 5 个 provider |
-| `lib/app/router.dart` | 2 条路由 |
-| `lib/features/player/app_shell.dart` | 新 tab（`_items`/`paths`/隐藏索引/`_indexFor`） |
-| `lib/data/mock_interceptor.dart` | `/dj/recommend`、`/dj/hot`、`/dj/detail`、`/dj/program`、`/cloudsearch type=1009` 的 mock |
+| `lib/data/models.dart` | `Podcast`、`PodcastDetail`、`Episode`、`EpisodePage` |
+| `lib/data/api_client.dart` | 7 个播客接口 + 统一的 `_podcastList` 解析 |
+| `lib/providers.dart` | `podcastHomeProvider`、`podcastDetailProvider`、`podcastProgramsProvider`、`podcastSearchProvider` |
+| `lib/app/router.dart` | `/all-podcasts`、`/podcast/:id`（均在 ShellRoute 内） |
+| `lib/features/discover/discover_screen.dart` | 推荐歌单改横滑；新增「推荐播客」板块 |
+| `lib/data/mock_interceptor.dart` | `/dj/*`、`/cloudsearch type=1009` 的离线 mock（含 45 期分页数据） |
+
+### 3.4 分页与排序
+
+`PodcastProgramsNotifier`：首屏 30 条，滚动到距底 360px 追加，按 `programId` 去重；`total` 判断 `hasMore`；切换「最新优先 / 最早优先」时清空重拉（`asc` 参数）。
+
+### 3.5 订阅
+
+- 详情页按钮：未登录 → 提示 + 跳登录（带 `next` 回跳）；已登录 → 乐观更新 + `/dj/sub`；
+- 业务码 501/502（服务端状态已一致）按成功处理，不回滚；
+- 连接失败回滚按钮态并提示。
 
 ---
 
-## 6. 视觉规范
-
-- 全部走 `AMGlass` / `AppSection` / `AMTokens`，不新造颜色和圆角。
-- 播客卡：16pt 圆角方形封面 + 两行名称 + 「主播名 · N 期」。
-- 单集行：56×56 封面、标题两行、元信息一行；行内不放播放按钮，点整行即播。
-- `AMTokens.signal` 只用于「正在播放」的单集与收藏主 CTA，其余中性灰。
-- 加载态用骨架占位，不用整屏 spinner；错误态在板块内给「重试」。
-
----
-
-## 7. 验收清单
-
-1. 未登录打开播客 Tab：能看到推荐与热门，点进播客能播，收藏按钮提示登录。
-2. 登录后收藏一个播客 → 返回首页，「我的收藏」出现该播客；取消收藏后消失。
-3. 搜索「故事」「商业」等关键词有结果，点结果进详情能播。
-4. 任一单集播放 → 锁屏显示单集名 / 播客名，可暂停、下一集。
-5. 节目列表 30 条之后能继续加载，不重复、不丢条。
-6. 播客与歌曲在同一队列里混排，切歌、上一首、播放模式都正常。
-7. `flutter analyze` 无新增告警。
-
----
-
-## 8. 风险与注意
-
-1. **收藏是播客级**：单集没有收藏接口。若你要「收藏某一期」，需要本地另存 id 列表，可二期加。
-2. **付费/下架节目**：`/song/url/v1` 返回空时，播客场景建议**不走解灰兜底**（现有 `songUrl` 会兜），直接提示「该节目暂不可播放」。实现上给 `songUrl` 加 `allowUnblock: false` 参数。
-3. **统计口径**：播客会混进现有「听歌时长」。V1 先不处理，二期按 `album.id < 0` 区分单列。
-4. **接口波动**：`/dj/hot`、`/dj/recommend` 偶发空数组，板块独立降级，不要整页报错。
-5. **合规**：非官方接口属灰色地带，商店版建议默认内容源切 RSS（见调研文档），本期仅自用/技术验证。
-
----
-
-## 9. 接口字段速查
+## 4. 验证
 
 ```
-/dj/recommend | /dj/hot → djRadios[]: id,name,picUrl,programCount,subCount,
-                          playCount,rcmdtext,dj{nickname,avatarUrl}
-/cloudsearch?type=1009   → result.djRadios[]
-/dj/detail?rid=          → data: id,name,desc,picUrl,programCount,subCount,
-                            subed,dj{nickname,avatarUrl}
-/dj/program?rid=         → count, programs[]:
-                            id(programId), name, coverUrl, duration, createTime,
-                            listenerCount, mainSong{id(mainSongId),fee,duration}
-/dj/sub?rid=&t=          → 200；t=1 收藏，t=0 取消
-/dj/sublist              → djRadios[]
-/song/url/v1?id=         → data[0].url
+flutter analyze        # No issues found
+flutter test           # 35 项全通过（mock / 断点恢复 / 升级 / 时长统计）
 ```
+
+离线联调：
+
+```
+flutter run -d macos --dart-define=USE_MOCK=1
+```
+
+Mock 覆盖：推荐 6 个播客、每个 45 期节目（跨 3 页）、默认订阅 5001，可验证横滑、搜索、分页、订阅态。
+
+真机自测清单：
+
+1. 发现页推荐歌单能横滑，点卡片进歌单；
+2. 「推荐播客」横滑，右上角「更多」进全部播客；
+3. 全部播客页切换分类 chips 有内容，热门下滑可加载更多，点卡片进详情；
+4. 详情页可订阅/取消订阅（登录态），节目滚动能翻页；
+5. 点任意一期起播，锁屏显示「单集名 / 播客名」，可切上下集。
+
+---
+
+## 5. 已知边界
+
+1. 单集不能收藏（接口不提供），只有播客级订阅。
+2. 播客会混入现有「听歌时长」统计，二期可按 `album.id < 0` 单列。
+3. **付费节目实测结论（2026-12-13）**：播客节目在 `/dj/program` 里的 `mainSong.fee` 恒为 0，抽样了标着「付费 / 会员」的电台（含「消失的节目（付费节目预览）」）也全是 0——付费内容在接口层不暴露，只以完整预览片段形式存在。真正 `fee=1` 的 VIP 歌曲才会返回 45 秒试听，此时 `/song/url/match` 能拿到完整音源（实测 FLAC 238.098s / 31MB，与曲目时长一致），可以完整播放。
+4. **但播客不要开解灰**：用播客节目 `mainSongId` 调 `/song/url/match` 会匹到另一段音频（官方 354KB/22s，兜底返回 886KB/约 55s，明显不是同一段）。播客拿不到官方音源时应直接提示「暂不可播放」，即给 `songUrl` 加 `allowUnblock: false`。
+5. `/dj/hot`、`/dj/recommend` 偶发空数组，板块独立降级（当前表现为显示「暂无推荐播客」）。
+6. 非官方接口稳定性有限，商店版建议切 RSS 内容源（见调研文档）。

@@ -449,6 +449,21 @@ class Podcast {
   }
 }
 
+/// 播客分类（/dj/catelist）：id 用于 /dj/recommend/type 筛选。
+class PodcastCategory {
+  final int id;
+  final String name;
+  final String picUrl;
+  const PodcastCategory(
+      {required this.id, required this.name, this.picUrl = ''});
+
+  factory PodcastCategory.fromJson(Map<String, dynamic> j) => PodcastCategory(
+        id: j['id'] ?? 0,
+        name: (j['name'] ?? '').toString(),
+        picUrl: (j['pic96x96Url'] ?? j['pic56x56Url'] ?? '').toString(),
+      );
+}
+
 /// 播客详情（/dj/detail）：播客元信息 + 当前账号是否已订阅。
 class PodcastDetail {
   final Podcast podcast;

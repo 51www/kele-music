@@ -12,6 +12,7 @@ import '../../core/widgets.dart';
 import '../../data/models.dart';
 import '../../providers.dart';
 import '../player/play_utils.dart' as play;
+import '../podcast/podcast_widgets.dart';
 
 /// 上次命中的雷达歌单缓存：两个接口都刷不到时回退使用，保证「私人雷达」
 /// 在「推荐歌单」头卡位「刷不出也不消失」（跨发现页重建仍有效，应用内常驻）。
@@ -384,6 +385,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                             _buildHero(style),
                             _buildQuickDualCards(style),
                             _buildPlaylistsSection(style),
+                            _buildPodcastsSection(style),
                             _buildNewSongsSection(style),
                             _buildRankingsSection(style),
                           ],
@@ -562,7 +564,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     );
   }
 
-  /// 推荐歌单：/personalized 常规横条依次向下。Hero 大图取的是列表第一条，
+  /// 推荐歌单：横向卡片，向左滑动浏览。Hero 大图取的是列表第一条，
   /// 这里把它排除，避免重复；每日推荐 / 私人雷达见上方双封面快捷卡。
   Widget _buildPlaylistsSection(AppStyle style) {
     final sp = AppSpacing.of(context);
@@ -572,8 +574,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     final heroId = _playlists.first.id;
     final rest = _playlists
         .where((p) => p.id != heroId)
-        .take(8)
+        .take(10)
         .toList();
+    final cardSize = sp.isCompact ? 132.0 : 148.0;
     return AppSection(
       title: '推荐歌单',
       action: TextButton(
@@ -581,15 +584,70 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         style: _sectionActionStyle(style),
         child: const Text('更多'),
       ),
-      child: Column(
-        children: [
-          for (var i = 0; i < rest.length; i++)
-            Padding(
-              padding: EdgeInsets.only(top: i == 0 ? 0 : sp.inline),
-              child: _playlistRow(style, rest[i]),
+      child: rest.isEmpty
+          ? const SizedBox.shrink()
+          : AppHorizontalStrip(
+              height: PlaylistCard.cardHeight(cardSize),
+              itemCount: rest.length,
+              itemBuilder: (c, i) {
+                final p = rest[i];
+                return PlaylistCard(
+                  playlist: p,
+                  size: cardSize,
+                  onTap: () => p.id == kDailyRecommendId
+                      ? context.push('/daily-recommend')
+                      : context.push('/playlist/${p.id}'),
+                );
+              },
             ),
-        ],
+    );
+  }
+
+  /// 推荐播客：横向卡片 + 右上角「查看更多」进全部播客页。
+  /// 接口偶发空数组时整块隐藏，不影响发现页其他板块。
+  Widget _buildPodcastsSection(AppStyle style) {
+    final async = ref.watch(podcastHomeProvider);
+    final list =
+        (async.valueOrNull?.merged ?? const <Podcast>[]).take(8).toList();
+    final sp = AppSpacing.of(context);
+    final cardSize = sp.isCompact ? 132.0 : 148.0;
+    return AppSection(
+      title: '推荐播客',
+      action: TextButton(
+        onPressed: () => context.push('/all-podcasts'),
+        style: _sectionActionStyle(style),
+        child: const Text('更多'),
       ),
+      child: async.isLoading
+          ? SizedBox(
+              height: PodcastCard.cardHeight(cardSize),
+              child: const Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          : list.isEmpty
+              ? const SizedBox(
+                  height: 44,
+                  child: Center(
+                    child: Text('暂无推荐播客', style: TextStyle(fontSize: 12)),
+                  ),
+                )
+              : AppHorizontalStrip(
+                  height: PodcastCard.cardHeight(cardSize),
+                  itemCount: list.length,
+                  itemBuilder: (c, i) {
+                    final p = list[i];
+                    return PodcastCard(
+                      podcast: p,
+                      size: cardSize,
+                      onTap: () => context.push('/podcast/${p.id}'),
+                    );
+                  },
+                ),
     );
   }
 
@@ -687,93 +745,6 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         ),
       ),
     );
-  }
-
-  /// 推荐歌单纵向玻璃横条：封面 + 歌名/副行 + 右侧播放次数。
-  Widget _playlistRow(AppStyle style, Playlist p) {
-    final sp = AppSpacing.of(context);
-    final isDaily = p.id == kDailyRecommendId;
-    return GlassPanel(
-      padding: EdgeInsets.all(sp.inline),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(style.uiRadius),
-        onTap: () => isDaily
-            ? context.push('/daily-recommend')
-            : context.push('/playlist/${p.id}'),
-        child: Row(
-          children: [
-            _playlistCover(style, p, isDaily),
-            SizedBox(width: sp.inline),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(p.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: style.textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600)),
-                  SizedBox(height: AppSpacing.xxs),
-                  Text(isDaily ? '每日更新 · 专属好歌' : '${p.trackCount} 首',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: style.textSecondary, fontSize: 12)),
-                ],
-              ),
-            ),
-            if (p.playCount > 0) ...[
-              SizedBox(width: AppSpacing.md),
-              Text(fmtCount(p.playCount),
-                  style:
-                      TextStyle(color: style.textSecondary, fontSize: 13)),
-            ],
-            SizedBox(width: AppSpacing.md),
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: style.surface,
-                border: Border.all(color: style.surfaceBorder, width: 0.5),
-              ),
-              child: Icon(Icons.play_arrow,
-                  size: 18, color: style.textPrimary),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _playlistCover(AppStyle style, Playlist p, bool isDaily) {
-    if (isDaily) {
-      final deep = Color.lerp(style.accent, Colors.black, 0.42)!;
-      return Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AMTokens.radiusArt),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [style.accent, deep],
-          ),
-        ),
-        alignment: Alignment.center,
-        child: const Text('每日\n推荐',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800, height: 1.1)),
-      );
-    }
-    return CoverImage(
-        url: p.coverImgUrl,
-        size: 56,
-        radius: BorderRadius.circular(AMTokens.radiusArt));
   }
 
   /// 热门歌曲：单一玻璃卡内纵向歌曲行，序号 + 封面 + 歌名 + 歌手 + 收藏爱心，条目细分隔。

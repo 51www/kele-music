@@ -1861,3 +1861,163 @@ final songCommentsProvider = StateNotifierProvider.autoDispose
     .family<CommentsNotifier, CommentsState, (int, CommentTab)>(
   (ref, key) => CommentsNotifier(ref.watch(apiProvider), key.$1, key.$2),
 );
+
+// ---------------------------------------------------------------------------
+// 播客（/dj/*）
+// ---------------------------------------------------------------------------
+
+/// 发现页「推荐播客」板块的数据：推荐 + 热门两个来源合并展示。
+class PodcastHomeData {
+  final List<Podcast> recommend;
+  final List<Podcast> hot;
+  const PodcastHomeData({this.recommend = const [], this.hot = const []});
+
+  bool get isEmpty => recommend.isEmpty && hot.isEmpty;
+
+  /// 去重合并：推荐优先，热门补齐。用于板块横滑与「全部播客」首屏。
+  List<Podcast> get merged {
+    final seen = <int>{};
+    final out = <Podcast>[];
+    for (final p in [...recommend, ...hot]) {
+      if (p.id == 0) continue; // 脏数据不参与展示。
+      if (seen.add(p.id)) out.add(p);
+    }
+    return out;
+  }
+}
+
+Future<List<Podcast>> _safePodcasts(Future<List<Podcast>> f) async {
+  try {
+    return await f;
+  } catch (_) {
+    return const []; // 单块失败降级为空，不拖垮整个板块。
+  }
+}
+
+/// 发现页播客板块：两个接口并行，互不阻塞、互不拖垮。
+final podcastHomeProvider =
+    FutureProvider.autoDispose<PodcastHomeData>((ref) async {
+  final api = ref.watch(apiProvider);
+  final lists = await Future.wait([
+    _safePodcasts(api.recommendPodcasts()),
+    _safePodcasts(api.hotPodcasts(limit: 12)),
+  ]);
+  return PodcastHomeData(recommend: lists[0], hot: lists[1]);
+});
+
+/// 播客详情（含 subed 订阅态）。
+final podcastDetailProvider =
+    FutureProvider.autoDispose.family<PodcastDetail, int>((ref, rid) {
+  return ref.watch(apiProvider).podcastDetail(rid);
+});
+
+/// 播客节目列表状态：分页 + 排序。
+class PodcastProgramsState {
+  final List<Episode> episodes;
+  final int total;
+  final bool loading;
+  final bool loadingMore;
+  final String? error;
+  final bool asc;
+
+  const PodcastProgramsState({
+    this.episodes = const [],
+    this.total = 0,
+    this.loading = true,
+    this.loadingMore = false,
+    this.error,
+    this.asc = false,
+  });
+
+  bool get hasMore => episodes.length < total;
+
+  PodcastProgramsState copyWith({
+    List<Episode>? episodes,
+    int? total,
+    bool? loading,
+    bool? loadingMore,
+    String? error,
+    bool? asc,
+    bool clearError = false,
+  }) =>
+      PodcastProgramsState(
+        episodes: episodes ?? this.episodes,
+        total: total ?? this.total,
+        loading: loading ?? this.loading,
+        loadingMore: loadingMore ?? this.loadingMore,
+        error: clearError ? null : (error ?? this.error),
+        asc: asc ?? this.asc,
+      );
+}
+
+/// 节目分页加载器：首次进入拉 30 条，滚动到底追加，切换排序时重置。
+class PodcastProgramsNotifier
+    extends StateNotifier<PodcastProgramsState> {
+  PodcastProgramsNotifier(this._api, this.rid)
+      : super(const PodcastProgramsState()) {
+    load();
+  }
+
+  static const pageSize = 30;
+  final NcmApi _api;
+  final int rid;
+
+  Future<void> load() async {
+    state = state.copyWith(loading: true, clearError: true);
+    try {
+      final page = await _api.podcastPrograms(rid,
+          limit: pageSize, offset: 0, asc: state.asc);
+      if (!mounted) return;
+      state = state.copyWith(
+          episodes: page.episodes,
+          total: page.total,
+          loading: false);
+    } catch (e) {
+      if (!mounted) return;
+      state = state.copyWith(
+          loading: false,
+          error: e is ApiException ? e.userMessage : '节目加载失败');
+    }
+  }
+
+  Future<void> loadMore() async {
+    if (state.loadingMore || state.loading || !state.hasMore) return;
+    state = state.copyWith(loadingMore: true);
+    try {
+      final page = await _api.podcastPrograms(rid,
+          limit: pageSize, offset: state.episodes.length, asc: state.asc);
+      if (!mounted) return;
+      final ids = state.episodes.map((e) => e.programId).toSet();
+      state = state.copyWith(
+        episodes: [
+          ...state.episodes,
+          ...page.episodes.where((e) => !ids.contains(e.programId)),
+        ],
+        total: page.total,
+        loadingMore: false,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      state = state.copyWith(loadingMore: false); // 静默失败，下次滚动重试。
+    }
+  }
+
+  Future<void> toggleOrder() async {
+    state = state.copyWith(
+        asc: !state.asc, episodes: const [], total: 0, loading: true);
+    await load();
+  }
+}
+
+final podcastProgramsProvider = StateNotifierProvider.autoDispose
+    .family<PodcastProgramsNotifier, PodcastProgramsState, int>((ref, rid) {
+  return PodcastProgramsNotifier(ref.watch(apiProvider), rid);
+});
+
+/// 播客搜索（keyword 为空直接返回空列表，不发请求）。
+final podcastSearchProvider = FutureProvider.autoDispose
+    .family<List<Podcast>, String>((ref, keyword) async {
+  final k = keyword.trim();
+  if (k.isEmpty) return const [];
+  return ref.watch(apiProvider).searchPodcasts(k);
+});

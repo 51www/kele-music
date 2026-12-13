@@ -22,6 +22,9 @@ class MockInterceptor extends Interceptor {
   /// 已收藏的歌单 id（初始收藏 2002，验证收藏 Tab 非空）。
   final Set<int> _subscribedIds = {2002};
 
+  /// 已订阅的播客 id（初始订阅 5001，验证「已订阅」态与 /dj/sublist）。
+  final Set<int> _subedPodcastIds = {5001};
+
   /// 已收藏的专辑 id（初始收藏 2，验证「音乐库 · 专辑」页签非空）。
   final Set<int> _subscribedAlbumIds = {2};
 
@@ -251,6 +254,12 @@ class MockInterceptor extends Interceptor {
     // 否则返回歌曲（默认 type=1）。
     if (path.startsWith('/cloudsearch') || path.startsWith('/search')) {
       final type = int.tryParse('${q['type'] ?? '1'}') ?? 1;
+      if (type == 1009) {
+        return {
+          'code': 200,
+          'result': {'djRadios': _podcasts},
+        };
+      }
       if (type == 1000) {
         return {
           'code': 200,
@@ -276,6 +285,71 @@ class MockInterceptor extends Interceptor {
         }
       };
     }
+    // ---- 播客（/dj/*）----
+    // 注意顺序：/dj/recommend/type 必须先于 /dj/recommend 判断。
+    if (path.startsWith('/dj/recommend/type')) {
+      final type = int.tryParse('${q['type'] ?? ''}') ?? 0;
+      // 真实接口忽略 limit/offset，每个分类固定给 10 个，这里照此模拟。
+      final list = _podcasts
+          .where((p) => type == 0 || (p['id'] as int) % 3 == type % 3)
+          .take(10)
+          .toList();
+      return {'code': 200, 'djRadios': list};
+    }
+    if (path.startsWith('/dj/recommend')) {
+      return {'code': 200, 'djRadios': _podcasts.take(8).toList()};
+    }
+    if (path.startsWith('/dj/catelist')) {
+      return {'code': 200, 'categories': _podcastCategories};
+    }
+    if (path.startsWith('/dj/hot')) {
+      final limit = int.tryParse('${q['limit'] ?? '30'}') ?? 30;
+      final offset = int.tryParse('${q['offset'] ?? '0'}') ?? 0;
+      return {
+        'code': 200,
+        'djRadios': _podcasts.skip(offset).take(limit).toList(),
+      };
+    }
+    if (path.startsWith('/dj/detail')) {
+      final rid = int.tryParse('${q['rid'] ?? ''}') ?? 0;
+      final p = _podcastJson(rid);
+      return {
+        'code': 200,
+        'data': {...p, 'subed': _subedPodcastIds.contains(rid)},
+      };
+    }
+    if (path.startsWith('/dj/program')) {
+      final rid = int.tryParse('${q['rid'] ?? ''}') ?? 0;
+      final limit = int.tryParse('${q['limit'] ?? '30'}') ?? 30;
+      final offset = int.tryParse('${q['offset'] ?? '0'}') ?? 0;
+      final asc = '${q['asc'] ?? 'false'}' == 'true';
+      final all = _programsFor(rid);
+      final ordered = asc ? all.reversed.toList() : all;
+      final slice = ordered.skip(offset).take(limit).toList();
+      return {
+        'code': 200,
+        'count': all.length,
+        'programs': slice,
+      };
+    }
+    if (path.startsWith('/dj/sublist')) {
+      return {
+        'code': 200,
+        'djRadios': [
+          for (final id in _subedPodcastIds) _podcastJson(id),
+        ],
+      };
+    }
+    if (path == '/dj/sub') {
+      final rid = int.tryParse('${q['rid'] ?? ''}') ?? 0;
+      final t = int.tryParse('${q['t'] ?? ''}') ?? 0;
+      if (rid == 0) return {'code': 400, 'message': '请求参数错误'};
+      if (t == 1 && _subedPodcastIds.contains(rid)) return {'code': 502};
+      if (t != 1 && !_subedPodcastIds.contains(rid)) return {'code': 501};
+      t == 1 ? _subedPodcastIds.add(rid) : _subedPodcastIds.remove(rid);
+      return {'code': 200};
+    }
+
     // ---- 专辑收藏（/album/sub、/album/sublist）----
     // 注意顺序：这两个路由都要在 /album 详情分支之前匹配；且 /album/sublist
     // 也以 /album/sub 开头，因此 /album/sub 必须精确比较，不能按前缀匹配。
@@ -373,6 +447,68 @@ class MockInterceptor extends Interceptor {
       };
     }
     throw UnimplementedError(path);
+  }
+
+  /// 24 个 mock 播客：推荐/热门/搜索共用；数量足够验证「热门推荐」翻页。
+  static final List<Map<String, dynamic>> _podcasts = [
+    for (int i = 1; i <= 24; i++)
+      _podcastJson(5000 + i)
+  ];
+
+  /// mock 分类：id 与真实分类对齐（情感/音乐播客/有声书…），便于验证 chips。
+  static const List<Map<String, dynamic>> _podcastCategories = [
+    {'id': 3, 'name': '情感', 'pic96x96Url': ''},
+    {'id': 2, 'name': '音乐播客', 'pic96x96Url': ''},
+    {'id': 10001, 'name': '有声书', 'pic96x96Url': ''},
+    {'id': 6, 'name': '创作翻唱', 'pic96x96Url': ''},
+    {'id': 5, 'name': '广播剧', 'pic96x96Url': ''},
+    {'id': 4, 'name': '知识', 'pic96x96Url': ''},
+  ];
+
+  static Map<String, dynamic> _podcastJson(int id) {
+    final n = id > 0 ? ((id - 5001) % 6) + 1 : 1;
+    return {
+      'id': id,
+      'name': 'Mock 播客 $n',
+      'picUrl': '',
+      'desc': '这是一档用于离线开发演示的虚拟播客，聊聊音乐、城市与深夜通勤。',
+      'programCount': 45,
+      'subCount': 12000 + n * 730,
+      'playCount': 300000 + n * 1200,
+      'rcmdtext': n == 1 ? '编辑推荐 · 每周更新' : null,
+      'dj': {
+        'nickname': 'Mock 主播 $n',
+        'avatarUrl': '',
+      },
+    };
+  }
+
+  /// 每个播客生成 45 期节目（跨 3 页），覆盖分页与长时长格式化。
+  static List<Map<String, dynamic>> _programsFor(int rid) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return [
+      for (int i = 0; i < 45; i++)
+        {
+          'id': rid * 1000 + i,
+          'name': 'Mock 第 ${45 - i} 期 · 深夜聊音乐',
+          'coverUrl': '',
+          'duration': (28 + (i % 40)) * 60 * 1000,
+          'createTime': now - i * 86400000,
+          'listenerCount': 8000 + i * 137,
+          'serialNum': 45 - i,
+          'mainSong': {
+            'id': rid * 10000 + i,
+            'name': 'Mock 第 ${45 - i} 期 · 深夜聊音乐',
+            'duration': (28 + (i % 40)) * 60 * 1000,
+            'fee': 0,
+          },
+          'radio': {
+            'id': rid,
+            'name': 'Mock 播客 ${((rid - 5001) % 6) + 1}',
+            'picUrl': '',
+          },
+        }
+    ];
   }
 
   static Map<String, dynamic> _playlist(int id, String name,

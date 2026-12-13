@@ -7,6 +7,8 @@ import '../features/auth/login_screen.dart';
 import '../features/settings/account_screen.dart';
 import '../features/stats/listen_stats_screen.dart';
 import '../features/discover/all_playlists_screen.dart';
+import '../features/podcast/all_podcasts_screen.dart';
+import '../features/podcast/podcast_detail_screen.dart';
 import '../features/discover/daily_recommend_screen.dart';
 import '../features/discover/discover_screen.dart';
 import '../features/history/history_screen.dart';
@@ -73,6 +75,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/all-playlists',
             builder: (c, s) => const AllPlaylistsScreen(),
+          ),
+          GoRoute(
+            path: '/all-podcasts',
+            builder: (c, s) => const AllPodcastsScreen(),
+          ),
+          GoRoute(
+            path: '/podcast/:id',
+            builder: (c, s) =>
+                PodcastDetailScreen(id: s.pathParameters['id'] ?? ''),
           ),
           GoRoute(
             path: '/daily-recommend',

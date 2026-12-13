@@ -239,9 +239,14 @@ class _SafeNetworkImageState extends State<SafeNetworkImage> {
           _learned = true;
           _goodOrigin = _originOf(u);
         }
+        // 首帧还没出来（含「一个字节都没到」和「下完未解码」两种情况）先顶占位图，
+        // 避免快速滚动时列表里出现白块。Web 端 chunk 恒为 null，只有这里可靠。
+        if (frame == null && !sync) return widget.placeholder;
         return child;
       },
       loadingBuilder: (c, child, chunk) {
+        // 注意：Web 端不产生 chunk 事件，chunk 恒为 null（即使图已下完），
+        // 所以这里的 null 不能当成「还没开始加载」，占位逻辑交给 frameBuilder。
         final expected = chunk?.expectedTotalBytes;
         if (expected == null || chunk!.cumulativeBytesLoaded >= expected) {
           return child;

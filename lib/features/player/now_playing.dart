@@ -302,7 +302,20 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 20),
+        // 加载提示放封面外：封面只留转圈，文字压在封面上浅色封面看不清。
+        SizedBox(
+          height: 16,
+          child: loading
+              ? Center(
+                  child: Text('正在获取音源…',
+                      style: TextStyle(
+                          color: style.textSecondary,
+                          fontSize: 11.5,
+                          letterSpacing: 0.2)),
+                )
+              : null,
+        ),
+        const SizedBox(height: 4),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Row(
@@ -1276,10 +1289,8 @@ class _CoverLoading extends StatelessWidget {
         width: 240,
         height: 240,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.black.withValues(alpha: 0.30),
-        ),
+        // 不加圆块底色：封面本身已垫占位图，加载指示浮在封面上即可，
+        // 避免深色圆盘盖住封面造成「一坨黑块」的观感。
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1289,12 +1300,6 @@ class _CoverLoading extends StatelessWidget {
               child: CircularProgressIndicator(
                   strokeWidth: 2.4, color: style.accent),
             ),
-            const SizedBox(height: 10),
-            Text('正在获取音源…',
-                style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 11.5,
-                    letterSpacing: 0.2)),
           ],
         ),
       ),
