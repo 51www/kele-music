@@ -291,6 +291,10 @@ class AppSpacing {
   /// 改为居中一列、两侧自然留白。与 `gutter` 一起构成宽屏的间距策略。
   static const double maxContentWidth = 720;
 
+  /// 桌面骨架整体最大宽度（侧栏 + 内容列合计）。超宽屏（2K/4K）下整组在此
+  /// 宽度内水平居中、两侧留白，避免侧栏贴左、内容被拉满右缘、中间大片空白。
+  static const double desktopShellMaxWidth = 1360;
+
   // ── 刻度层（4 的倍数）────────────────────────────
   /// 2：极小微间距（同一文字块内的行间距）。
   static const double xxs = 2;

@@ -137,34 +137,42 @@ class _AppShellState extends ConsumerState<AppShell> {
           return Scaffold(
             backgroundColor: style.bgTop,
             extendBody: true,
-            body: AppBackdrop(
-              style: style,
-              child: Padding(
-                padding: EdgeInsets.only(top: macInset),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+            body: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                    maxWidth: AppSpacing.desktopShellMaxWidth),
+                child: Stack(
                   children: [
-                    _Sidebar(
-                        index: index,
-                        intensity: intensity,
-                        onSelect: (i) => context.go(paths[i])),
-                    Expanded(
-                      child: Column(
+                    Positioned.fill(child: AppBackdrop(style: style)),
+                    Padding(
+                      padding: EdgeInsets.only(top: macInset),
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _AMToolbar(
-                            style: style,
-                            intensity: intensity,
-                            onAccount: () => context.go('/profile'),
-                          ),
-                          if (showLaunchBanner) const _LaunchAutoPlayBar(),
+                          _Sidebar(
+                              index: index,
+                              intensity: intensity,
+                              onSelect: (i) => context.go(paths[i])),
                           Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                  bottom: showBar
-                                      ? 72.0
-                                      : (showPrompt ? 60.0 : 0.0)),
-                              child: pageChild!,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _AMToolbar(
+                                  style: style,
+                                  intensity: intensity,
+                                  onAccount: () => context.go('/profile'),
+                                ),
+                                if (showLaunchBanner) const _LaunchAutoPlayBar(),
+                                Expanded(
+                                  child: Padding(
+                                    padding: EdgeInsets.only(
+                                        bottom: showBar
+                                            ? 72.0
+                                            : (showPrompt ? 60.0 : 0.0)),
+                                    child: pageChild!,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -933,7 +941,7 @@ class NowPlayingBar extends ConsumerWidget {
           Text(fmt(dur), style: ts),
         ]);
 
-    return AMGlass(
+    final bar = AMGlass(
       kind: wide ? AMGlassKind.bar : AMGlassKind.card,
       intensity: intensity,
       edges: wide ? const {AMGlassEdge.top} : null,
@@ -1019,5 +1027,16 @@ class NowPlayingBar extends ConsumerWidget {
               ),
       ),
     );
+    // 宽屏播放条与侧栏/内容组同宽封顶、居中，避免超宽屏通栏拉满。
+    return wide
+        ? Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                  maxWidth: AppSpacing.desktopShellMaxWidth),
+              child: bar,
+            ),
+          )
+        : bar;
   }
 }

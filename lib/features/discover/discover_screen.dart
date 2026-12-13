@@ -797,26 +797,33 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     );
   }
 
-  /// 排行榜：小封面卡网格，一行 3 个（窄屏），封面下方标题 + 更新周期。
+  /// 排行榜：封面卡网格，列数随内容宽度自适应——窄屏 3 列、中宽 4 列、
+  /// 桌面宽屏 5 列；封面为正方形，下方标题 + 更新周期。宽屏下不再把卡片
+  /// 横向拉成少数几个大卡，保持与移动端一致的小卡片密度。
   Widget _buildRankingsSection(AppStyle style) {
     if (_rankings.isEmpty) return const SizedBox.shrink();
     final sp = AppSpacing.of(context);
-    const cols = 3;
-    final shown = _rankings.take(9).toList();
-    return AppSection(
-      title: '排行榜',
-      child: LayoutBuilder(
-        builder: (context, cons) {
-          final cardW = (cons.maxWidth - sp.inline * (cols - 1)) / cols;
-          return Wrap(
+    return LayoutBuilder(
+      builder: (context, cons) {
+        final width = cons.maxWidth;
+        final cols = width >= 720
+            ? 5
+            : width >= 460
+                ? 4
+                : 3;
+        final cardW = (width - sp.inline * (cols - 1)) / cols;
+        final shown = _rankings.take(cols * 2).toList();
+        return AppSection(
+          title: '排行榜',
+          child: Wrap(
             spacing: sp.inline,
             runSpacing: sp.block,
             children: [
               for (final r in shown) _rankCard(style, r, cardW),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 

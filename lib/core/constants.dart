@@ -1,7 +1,7 @@
 // 全局常量：后端地址与本地存储键。
-// 默认后端地址（kBaseUrl）已置空：未配置时不回退到写死的主机，而是提示用户
-// 在登录页/设置页自行填写网关地址（如 WorkBuddy 分享链接）。
-const String kBaseUrl = '';
+// 内置默认后端网关（kBaseUrl）：未在登录页/设置页手动配置、且无 app_config.json
+// 或 dart-define 覆盖时，回落到此地址。用户手动保存的地址优先级最高。
+const String kBaseUrl = 'https://37otdxlfc97vl1rnget.traesite.cn';
 const String kCookieKey = 'ncm_cookie';
 const String kStyleIndexKey = 'ncm_style_index';
 // 收藏的两条存储路径（双轨，按登录态切换）：
