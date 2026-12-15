@@ -93,9 +93,8 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
       offs.add(acc);
       final trans = data.transFor(line.time);
       // 行高 = 主歌词 + 译文 + 行内上下内边距（vertical 10×2），与渲染口径一致。
-      final h = mainH(line.text) +
-          (trans != null ? transH(trans) + 5 : 0) +
-          _lineGap;
+      final h =
+          mainH(line.text) + (trans != null ? transH(trans) + 5 : 0) + _lineGap;
       hs.add(h);
       acc += h;
     }
@@ -128,9 +127,11 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
     if (index < 0 || index >= hs.length) index = 0;
     // 顶部 padding = 视口高一半（见 build），行中心对齐视口中心。
     final topPad = _sc.position.viewportDimension / 2;
-    final target =
-        (topPad + offs[index] + hs[index] / 2 - _sc.position.viewportDimension / 2)
-            .clamp(0.0, _sc.position.maxScrollExtent);
+    final target = (topPad +
+            offs[index] +
+            hs[index] / 2 -
+            _sc.position.viewportDimension / 2)
+        .clamp(0.0, _sc.position.maxScrollExtent);
     if (animate) {
       _sc.animateTo(target,
           duration: const Duration(milliseconds: 350),
@@ -169,16 +170,15 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
           icon: Icon(Icons.refresh_outlined,
               color: widget.style.textSecondary, size: 18),
           label: Text('歌词加载失败，点击重试',
-              style: TextStyle(
-                  color: widget.style.textSecondary, fontSize: 13)),
+              style:
+                  TextStyle(color: widget.style.textSecondary, fontSize: 13)),
         ),
       ),
       data: (data) {
         if (data.isEmpty) {
           return Center(
               child: Text('暂无歌词',
-                  style: TextStyle(
-                      color: style.textSecondary, fontSize: 14)));
+                  style: TextStyle(color: style.textSecondary, fontSize: 14)));
         }
         final index = currentLrcIndex(data.lines, position);
         _positionMs = position.inMilliseconds;
@@ -211,78 +211,81 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
             final viewportH = constraints.maxHeight;
             final topPad = viewportH / 2;
 
-            return ListView.builder(
-              controller: _sc,
-              padding: EdgeInsets.symmetric(vertical: topPad),
-              itemCount: data.lines.length,
-              itemBuilder: (c, i) {
-                final line = data.lines[i];
-                final active = i == index;
-                final trans = data.transFor(line.time);
-                return InkWell(
-                  onTap: () {
-                    ref.read(audioHandlerProvider).seek(line.time);
-                    _follow = true;
-                    _lastIndex = -2; // 下一帧直接定位。
-                    if (mounted) setState(() {});
-                  },
-                  child: SizedBox(
-                    height: heights[i],
-                    child: Padding(
-                      // 左右 24 与测量宽度（maxWidth - 48）对应，长句换行不溢出。
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 6, horizontal: 24),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        // 左对齐：歌词贴左侧栅格起排，与页面整体排版一致。
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // 当前行：主色大字，其余行退后；无发光阴影。
-                          AnimatedDefaultTextStyle(
-                            duration: AMTokens.reduceMotion(context)
-                                ? Duration.zero
-                                : const Duration(
-                                    milliseconds: AMTokens.motionState),
-                            curve: Curves.easeOutCubic,
-                            style: TextStyle(
-                              color: active
-                                  ? AMTokens.signal
-                                  : style.textPrimary.withValues(alpha: 0.45),
-                              fontSize: active ? _activeSize : _idleSize,
-                              fontWeight: active
-                                  ? FontWeight.w700
-                                  : FontWeight.w600,
-                              height: 1.4,
-                              letterSpacing: active
-                                  ? _activeTracking
-                                  : _idleTracking,
-                            ),
-                            child: Text(line.text,
-                                textAlign: TextAlign.left),
-                          ),
-                          if (trans != null)
+            // 桌面 / Web 默认会给可滚动区域挂常驻滚动条，歌词页不需要
+            // 这条灰条（观感割裂），此处关闭滚动条只保留滚动行为。
+            return ScrollConfiguration(
+              behavior:
+                  ScrollConfiguration.of(context).copyWith(scrollbars: false),
+              child: ListView.builder(
+                controller: _sc,
+                padding: EdgeInsets.symmetric(vertical: topPad),
+                itemCount: data.lines.length,
+                itemBuilder: (c, i) {
+                  final line = data.lines[i];
+                  final active = i == index;
+                  final trans = data.transFor(line.time);
+                  return InkWell(
+                    onTap: () {
+                      ref.read(audioHandlerProvider).seek(line.time);
+                      _follow = true;
+                      _lastIndex = -2; // 下一帧直接定位。
+                      if (mounted) setState(() {});
+                    },
+                    child: SizedBox(
+                      height: heights[i],
+                      child: Padding(
+                        // 左右 24 与测量宽度（maxWidth - 48）对应，长句换行不溢出。
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 6, horizontal: 24),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          // 左对齐：歌词贴左侧栅格起排，与页面整体排版一致。
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 当前行：主色大字，其余行退后；无发光阴影。
                             AnimatedDefaultTextStyle(
                               duration: AMTokens.reduceMotion(context)
-                                ? Duration.zero
-                                : const Duration(
-                                    milliseconds: AMTokens.motionState),
+                                  ? Duration.zero
+                                  : const Duration(
+                                      milliseconds: AMTokens.motionState),
+                              curve: Curves.easeOutCubic,
                               style: TextStyle(
                                 color: active
-                                    ? style.textPrimary.withValues(alpha: 0.85)
-                                    : style.textPrimary
-                                        .withValues(alpha: 0.35),
-                                fontSize: _transSize,
-                                height: 1.35,
+                                    ? AMTokens.signal
+                                    : style.textPrimary.withValues(alpha: 0.45),
+                                fontSize: active ? _activeSize : _idleSize,
+                                fontWeight:
+                                    active ? FontWeight.w700 : FontWeight.w600,
+                                height: 1.4,
+                                letterSpacing:
+                                    active ? _activeTracking : _idleTracking,
                               ),
-                              child: Text(trans,
-                                  textAlign: TextAlign.left),
+                              child: Text(line.text, textAlign: TextAlign.left),
                             ),
-                        ],
+                            if (trans != null)
+                              AnimatedDefaultTextStyle(
+                                duration: AMTokens.reduceMotion(context)
+                                    ? Duration.zero
+                                    : const Duration(
+                                        milliseconds: AMTokens.motionState),
+                                style: TextStyle(
+                                  color: active
+                                      ? style.textPrimary
+                                          .withValues(alpha: 0.85)
+                                      : style.textPrimary
+                                          .withValues(alpha: 0.35),
+                                  fontSize: _transSize,
+                                  height: 1.35,
+                                ),
+                                child: Text(trans, textAlign: TextAlign.left),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             );
           }),
         );

@@ -76,7 +76,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
       final startError = ref.watch(playStartErrorProvider);
       return _bg(
         style,
-        child: SafeArea(
+        child: _capWidth(SafeArea(
           // 与正式内容一致：macOS 下预留标题栏高度，收起按钮避开交通灯。
           child: Padding(
             padding: EdgeInsets.only(top: macInset),
@@ -163,7 +163,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
               ],
             ),
           ),
-        ),
+        )),
       );
     }
 
@@ -210,7 +210,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
               ),
             ),
           ),
-          SafeArea(
+          _capWidth(SafeArea(
             // macOS 窗口采用 fullSizeContentView（透明标题栏、内容铺满整窗），
             // 交通灯固定占窗口左上角约 28pt，而 SafeArea 对此不感知（top=0）。
             // 手动预留标题栏高度，把收起按钮等自有内容压到系统按钮下方，
@@ -227,8 +227,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         // 右：歌词（参考桌面端同类产品，常驻右栏）
                         Expanded(
                             flex: 6,
-                            child: _lyricsPane(
-                                style: style, songId: songId)),
+                            child: _lyricsPane(style: style, songId: songId)),
                       ],
                     )
                   : Column(
@@ -249,11 +248,28 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                       ],
                     ),
             ),
-          ),
+          )),
         ],
       ),
     );
   }
+
+  /// 超宽屏内容封顶：播放页是 Shell 之外的顶层路由，不受 AppShell 的桌面
+  /// 最大宽度约束，2K/4K 全屏下左右分栏会被拉得过开。这里沿用主壳同一上限
+  /// （AppSpacing.desktopShellMaxWidth）居中，毛玻璃封面背景仍全幅铺底。
+  Widget _capWidth(Widget child) => LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth <= AppSpacing.desktopShellMaxWidth) {
+            return child;
+          }
+          return Center(
+            child: SizedBox(
+              width: AppSpacing.desktopShellMaxWidth,
+              child: child,
+            ),
+          );
+        },
+      );
 
   /// 播放页主体（窄屏单列 / 宽屏作为左栏复用）：顶栏 + 中部封面<->歌词切换 +
   /// 标题信息 + 工具栏 + 进度与播放控制。[showLyricsToggle] 控制工具栏里
@@ -330,32 +346,31 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         fontWeight: style.titleWeight,
                         letterSpacing: style.letterSpacing)),
               ),
-            IconButton(
-              icon: Icon(isFav ? Icons.favorite : Icons.favorite_border,
-                  color: isFav ? style.accent : style.textPrimary,
-                  size: 24),
-              tooltip: isFav ? '取消喜欢' : '喜欢',
-              onPressed: () {
-                final song = ref.read(audioHandlerProvider).currentSong;
-                if (song == null) return;
-                ref
-                    .read(likedSongsProvider.notifier)
-                    .toggle(song)
-                    .catchError((Object e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(SnackBar(
+              IconButton(
+                icon: Icon(isFav ? Icons.favorite : Icons.favorite_border,
+                    color: isFav ? style.accent : style.textPrimary, size: 24),
+                tooltip: isFav ? '取消喜欢' : '喜欢',
+                onPressed: () {
+                  final song = ref.read(audioHandlerProvider).currentSong;
+                  if (song == null) return;
+                  ref
+                      .read(likedSongsProvider.notifier)
+                      .toggle(song)
+                      .catchError((Object e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(SnackBar(
                           behavior: SnackBarBehavior.floating,
                           duration: const Duration(milliseconds: 1800),
                           content: Text(
                               e is ApiException ? e.userMessage : '操作失败，请稍后重试'),
                         ));
-                  }
-                });
-              },
-            ),
-          ],
+                    }
+                  });
+                },
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 6),
@@ -365,8 +380,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(m.artist ?? '',
-                  style:
-                      TextStyle(color: style.textSecondary, fontSize: 14)),
+                  style: TextStyle(color: style.textSecondary, fontSize: 14)),
               // 补充歌曲信息行：专辑 · 时长只是静态说明，不做跳转。
               // 专辑页入口只放在「查看歌曲信息」弹窗里，避免标题区误触。
               if (song != null) ...[
@@ -514,11 +528,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                   ),
                   if (showLyricsToggle)
                     IconButton(
-                      icon: Icon(
-                          Icons.lyrics_outlined,
-                          color: _showLyrics
-                              ? style.accent
-                              : style.textSecondary,
+                      icon: Icon(Icons.lyrics_outlined,
+                          color:
+                              _showLyrics ? style.accent : style.textSecondary,
                           size: 22),
                       tooltip: _showLyrics ? '返回封面' : '查看歌词',
                       onPressed: () => _pageCtrl.animateToPage(
@@ -618,7 +630,8 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.swipe_left_alt,
-                    size: 16, color: style.textSecondary.withValues(alpha: 0.7)),
+                    size: 16,
+                    color: style.textSecondary.withValues(alpha: 0.7)),
                 const SizedBox(width: 6),
                 Text('左滑返回封面',
                     style: TextStyle(
@@ -1159,80 +1172,78 @@ class _ProgressBarState extends ConsumerState<_ProgressBar> {
     final trackH = 3.0;
 
     return LayoutBuilder(builder: (context, constraints) {
-        final w = constraints.maxWidth;
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: (d) {
-            final f = (d.localPosition.dx / w).clamp(0.0, 1.0);
-            _seekTo(f);
-          },
-          onHorizontalDragUpdate: (d) {
-            setState(
-                () => _dragValue = (d.localPosition.dx / w).clamp(0.0, 1.0));
-          },
-          onHorizontalDragEnd: (_) {
-            if (_dragValue != null) _seekTo(_dragValue!);
-            setState(() => _dragValue = null);
-          },
-          child: SizedBox(
-            height: 26,
-            width: w,
-            child: Stack(
-              alignment: Alignment.centerLeft,
-              children: [
-                // 底轨
-                Container(
+      final w = constraints.maxWidth;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (d) {
+          final f = (d.localPosition.dx / w).clamp(0.0, 1.0);
+          _seekTo(f);
+        },
+        onHorizontalDragUpdate: (d) {
+          setState(() => _dragValue = (d.localPosition.dx / w).clamp(0.0, 1.0));
+        },
+        onHorizontalDragEnd: (_) {
+          if (_dragValue != null) _seekTo(_dragValue!);
+          setState(() => _dragValue = null);
+        },
+        child: SizedBox(
+          height: 26,
+          width: w,
+          child: Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              // 底轨
+              Container(
+                  height: trackH,
+                  decoration: BoxDecoration(
+                      color: widget.style.textSecondary.withValues(alpha: 0.25),
+                      borderRadius:
+                          BorderRadius.circular(AMTokens.radiusLine))),
+              // 缓冲
+              FractionallySizedBox(
+                widthFactor: bufF,
+                child: Container(
                     height: trackH,
                     decoration: BoxDecoration(
                         color:
-                            widget.style.textSecondary.withValues(alpha: 0.25),
+                            widget.style.textSecondary.withValues(alpha: 0.45),
                         borderRadius:
                             BorderRadius.circular(AMTokens.radiusLine))),
-                // 缓冲
-                FractionallySizedBox(
-                  widthFactor: bufF,
-                  child: Container(
-                      height: trackH,
-                      decoration: BoxDecoration(
-                          color: widget.style.textSecondary
-                              .withValues(alpha: 0.45),
-                          borderRadius:
-                              BorderRadius.circular(AMTokens.radiusLine))),
-                ),
-                // 已播放（进度随 positionStream 平滑推进）
-                FractionallySizedBox(
-                  widthFactor: posF,
-                  child: Container(
-                      height: trackH,
-                      decoration: BoxDecoration(
-                          color: widget.style.accent,
-                          borderRadius:
-                              BorderRadius.circular(AMTokens.radiusLine))),
-                ),
-                // 播放头：常驻白色圆点。
-                Positioned(
-                  left: (w - 12) * posF,
-                  child: Container(
-                    width: 12,
-                    height: 12,
+              ),
+              // 已播放（进度随 positionStream 平滑推进）
+              FractionallySizedBox(
+                widthFactor: posF,
+                child: Container(
+                    height: trackH,
                     decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFFFFFFFF),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.25),
-                          blurRadius: 3,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
-                    ),
+                        color: widget.style.accent,
+                        borderRadius:
+                            BorderRadius.circular(AMTokens.radiusLine))),
+              ),
+              // 播放头：常驻白色圆点。
+              Positioned(
+                left: (w - 12) * posF,
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFFFFFFF),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.25),
+                        blurRadius: 3,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        );
-      });
+        ),
+      );
+    });
   }
 }
 
@@ -1403,4 +1414,3 @@ class _CoverBackdrop extends StatelessWidget {
     );
   }
 }
-

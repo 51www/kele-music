@@ -274,9 +274,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       // 无缓存且三个内容接口全部失败 → 整页错误态，落到 build 里的
       // 「重试」按钮（该分支此前不可达，见 _error 声明处注释）；
       // 任一成功则清掉可能残留的错误态；有缓存时静默保留缓存内容。
-      _error = (failed >= 3 && !_hasCache)
-          ? '内容加载失败，请检查网络后重试'
-          : null;
+      _error = (failed >= 3 && !_hasCache) ? '内容加载失败，请检查网络后重试' : null;
     });
     // 兜底收尾：结束全屏转圈（有缓存时 _loading 已是 false，此调用无副作用）。
     _maybeFinishLoading();
@@ -329,8 +327,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     ref.listen<AuthState>(authStateProvider, (prev, next) {
       final was = prev?.status;
       final now = next.status;
-      if (now == AuthStatus.authenticated &&
-          was != AuthStatus.authenticated) {
+      if (now == AuthStatus.authenticated && was != AuthStatus.authenticated) {
         _load();
       } else if (now == AuthStatus.unauthenticated &&
           was == AuthStatus.authenticated) {
@@ -363,8 +360,8 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                           SizedBox(height: sp.block),
                           OutlinedButton.icon(
                             onPressed: _load,
-                            icon:
-                                Icon(Icons.refresh_outlined, color: style.textSecondary),
+                            icon: Icon(Icons.refresh_outlined,
+                                color: style.textSecondary),
                             label: Text('重试',
                                 style: TextStyle(color: style.textSecondary)),
                           ),
@@ -449,7 +446,8 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
               boxShadow: AMTokens.glassShadows(Theme.of(context).brightness),
             ),
             alignment: Alignment.center,
-            child: Icon(Icons.search_outlined, color: style.textPrimary, size: 22),
+            child:
+                Icon(Icons.search_outlined, color: style.textPrimary, size: 22),
           ),
         ),
       ],
@@ -504,8 +502,8 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                                   vertical: AppSpacing.xxs),
                               decoration: BoxDecoration(
                                 color: AMTokens.signal,
-                                borderRadius: BorderRadius.circular(
-                                    AMTokens.radiusPill),
+                                borderRadius:
+                                    BorderRadius.circular(AMTokens.radiusPill),
                               ),
                               child: const Text(
                                 '编辑精选',
@@ -572,10 +570,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     // 入口，不能因去重裁剪后列表为空而一起消失（历史上踩过这个坑）。
     if (_playlists.isEmpty) return const SizedBox.shrink();
     final heroId = _playlists.first.id;
-    final rest = _playlists
-        .where((p) => p.id != heroId)
-        .take(10)
-        .toList();
+    final rest = _playlists.where((p) => p.id != heroId).take(10).toList();
     final cardSize = sp.isCompact ? 132.0 : 148.0;
     return AppSection(
       title: '推荐歌单',
@@ -765,12 +760,10 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                 song: shown[i],
                 index: i + 1,
                 showCover: true,
-                onTap: () =>
-                    play.playAndOpen(ref, context, [shown[i]], 0),
+                onTap: () => play.playAndOpen(ref, context, [shown[i]], 0),
                 trailing: IconButton(
-                  onPressed: () => ref
-                      .read(likedSongsProvider.notifier)
-                      .toggle(shown[i]),
+                  onPressed: () =>
+                      ref.read(likedSongsProvider.notifier).toggle(shown[i]),
                   icon: Icon(
                     liked.songs.any((s) => s.id == shown[i].id)
                         ? Icons.favorite
@@ -798,32 +791,36 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   }
 
   /// 排行榜：封面卡网格，列数随内容宽度自适应——窄屏 3 列、中宽 4 列、
-  /// 桌面宽屏 5 列；封面为正方形，下方标题 + 更新周期。宽屏下不再把卡片
-  /// 横向拉成少数几个大卡，保持与移动端一致的小卡片密度。
+  /// 桌面宽屏 5 列；封面为正方形，下方标题 + 更新周期。
+  ///
+  /// 榜单**全量**展示（此前按 `cols * 2` 截断成两行，首页只看到 10 个榜单，
+  /// 会被误认为数据没加载完整）。栅格宽度按列数向下取整，避免浮点误差让
+  /// 最后一列溢出到容器右侧被裁切。
   Widget _buildRankingsSection(AppStyle style) {
     if (_rankings.isEmpty) return const SizedBox.shrink();
     final sp = AppSpacing.of(context);
-    return LayoutBuilder(
-      builder: (context, cons) {
-        final width = cons.maxWidth;
-        final cols = width >= 720
-            ? 5
-            : width >= 460
-                ? 4
-                : 3;
-        final cardW = (width - sp.inline * (cols - 1)) / cols;
-        final shown = _rankings.take(cols * 2).toList();
-        return AppSection(
-          title: '排行榜',
-          child: Wrap(
+    return AppSection(
+      title: '排行榜',
+      // 宽度在 AppSection 内部测量：拿到的是卡片区真实可用宽度。
+      child: LayoutBuilder(
+        builder: (context, cons) {
+          final width = cons.maxWidth;
+          final cols = width >= 720
+              ? 5
+              : width >= 460
+                  ? 4
+                  : 3;
+          final cardW =
+              ((width - sp.inline * (cols - 1)) / cols).floorToDouble();
+          return Wrap(
             spacing: sp.inline,
             runSpacing: sp.block,
             children: [
-              for (final r in shown) _rankCard(style, r, cardW),
+              for (final r in _rankings) _rankCard(style, r, cardW),
             ],
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -857,8 +854,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
             Text(r.updateFrequency,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style:
-                    TextStyle(color: style.textSecondary, fontSize: 11)),
+                style: TextStyle(color: style.textSecondary, fontSize: 11)),
           ],
         ),
       ),

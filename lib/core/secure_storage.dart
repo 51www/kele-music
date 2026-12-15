@@ -28,7 +28,15 @@ const String kCookieFallbackKey = 'ncm_cookie_fallback';
 bool get _macFallback =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
 
-/// 读取登录 cookie，按「统一钥匙串 → 旧数据保护钥匙串 → macOS 兜底」顺序。
+/// Web 兜底键：flutter_secure_storage 在 Web 上依赖 WebCrypto，
+/// 非安全上下文（http、内嵌浏览器、部分站点）下读写会静默失败，
+/// 表现为「登录/导入备份后刷新页面登录态丢失」。Web 端把 cookie
+/// 同步备份到同源 localStorage，刷新后仍能恢复。
+const String kCookieWebFallbackKey = 'ncm_cookie_web';
+
+bool get _webFallback => kIsWeb;
+
+/// 读取登录 cookie，按「统一钥匙串 → 旧数据保护钥匙串 → 平台兜底」顺序。
 /// 主路径命中即返回；手机端首次就命中，无额外开销。
 Future<String?> readCookie() async {
   try {
@@ -45,6 +53,10 @@ Future<String?> readCookie() async {
   }
   if (_macFallback) {
     final v = LocalStore.instance.getString(kCookieFallbackKey);
+    if (v != null && v.isNotEmpty) return v;
+  }
+  if (_webFallback) {
+    final v = LocalStore.instance.getString(kCookieWebFallbackKey);
     if (v != null && v.isNotEmpty) return v;
   }
   return null;
@@ -64,8 +76,18 @@ Future<bool> writeCookie(String value) async {
     }
     // 钥匙串恢复可用后清掉旧的兜底副本，避免两处数据不一致。
     if (_macFallback) LocalStore.instance.remove(kCookieFallbackKey);
+    // Web：secure storage 可能「写入不报错但刷新后读不回」，因此始终
+    // 同步写一份 localStorage 副本，readCookie 兜底即可恢复登录态。
+    if (_webFallback) {
+      LocalStore.instance.setString(kCookieWebFallbackKey, value);
+    }
     return true;
   } catch (_) {
+    if (_webFallback) {
+      // Web 上 WebCrypto 不可用：直接落 localStorage。
+      LocalStore.instance.setString(kCookieWebFallbackKey, value);
+      return true;
+    }
     if (!_macFallback) return false;
     // 仅 macOS：落到沙盒私有文件，确保导入账号重启后不丢。
     LocalStore.instance.setString(kCookieFallbackKey, value);
@@ -87,4 +109,5 @@ Future<void> deleteCookie() async {
     // 旧通道不可用，忽略。
   }
   if (_macFallback) LocalStore.instance.remove(kCookieFallbackKey);
+  if (_webFallback) LocalStore.instance.remove(kCookieWebFallbackKey);
 }
