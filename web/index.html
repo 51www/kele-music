@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -19,28 +19,43 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="kele-music 可乐音乐 · 在线音乐客户端">
+  <meta name="theme-color" content="#177E76">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="kele-music">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="可乐音乐">
 
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
+  <!-- 图标：ico 供老客户端，png 带 ?v= 规避浏览器对 favicon 的长期缓存 -->
+  <link rel="icon" href="favicon.ico?v=4" sizes="16x16 32x32 48x48"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=4"/>
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png?v=4"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=4"/>
 
   <title>kele-music 可乐音乐</title>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
   <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
+    flutter_bootstrap.js 由 web/flutter_bootstrap.js 提供（自定义启动脚本，
+    不注入 Flutter 自带的 service worker 配置），见该文件内注释。
   -->
   <script src="flutter_bootstrap.js" async></script>
+
+  <!-- PWA：注册自定义 Service Worker，使「安装 / 添加到桌面」可用且支持离线启动 -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function (err) {
+          // 非 HTTPS / 非 localhost 环境下注册会被拒绝，属预期行为
+          console.warn('[pwa] Service Worker 注册失败：', err);
+        });
+      });
+    }
+  </script>
 </body>
 </html>
+
+
+

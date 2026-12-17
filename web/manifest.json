@@ -1,12 +1,17 @@
 {
+    "id": "./",
     "name": "kele-music 可乐音乐",
     "short_name": "kele-music",
-    "start_url": ".",
+    "start_url": "./",
+    "scope": "./",
     "display": "standalone",
+    "display_override": ["standalone", "minimal-ui"],
+    "orientation": "any",
+    "lang": "zh-CN",
     "background_color": "#F7F8FC",
     "theme_color": "#177E76",
     "description": "kele-music 可乐音乐 · 在线音乐客户端",
-    "orientation": "portrait-primary",
+    "categories": ["music", "entertainment"],
     "prefer_related_applications": false,
     "icons": [
         {
