@@ -9,7 +9,7 @@
 // 3. 导航请求走「网络优先 + 离线回落外壳」，静态资源走 stale-while-revalidate。
 
 const CACHE_PREFIX = 'kele-shell-';
-const CACHE_NAME = CACHE_PREFIX + 'v4';
+const CACHE_NAME = CACHE_PREFIX + 'v5';
 
 // 相对 self.registration.scope 解析，兼容 --base-href 子路径部署
 const PRECACHE = [
@@ -121,5 +121,8 @@ self.addEventListener('fetch', (event) => {
   }
   event.respondWith(handleAsset(request));
 });
+
+
+
 
 

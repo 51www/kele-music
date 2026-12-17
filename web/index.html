@@ -38,19 +38,36 @@
 </head>
 <body>
   <!--
-    flutter_bootstrap.js 由 web/flutter_bootstrap.js 提供（自定义启动脚本，
-    不注入 Flutter 自带的 service worker 配置），见该文件内注释。
+    屏蔽 Flutter 自带的 flutter_service_worker.js：
+    新版 Flutter 该文件只做「自我注销」，但它会顶掉我们自己的 sw.js，
+    导致 PWA 装不上、离线失效。这里让 loader 拿到一个「已激活」的假注册，
+    真正的离线能力交给下面的 sw.js。
   -->
+  <script>
+    (function () {
+      if (!('serviceWorker' in navigator)) return;
+      var raw = navigator.serviceWorker.register.bind(navigator.serviceWorker);
+      navigator.serviceWorker.register = function (url, options) {
+        if (String(url).indexOf('flutter_service_worker') !== -1) {
+          return Promise.resolve({
+            active: { scriptURL: String(url), state: 'activated' },
+            installing: null,
+            waiting: null,
+            update: function () { return Promise.resolve(); }
+          });
+        }
+        return raw(url, options);
+      };
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 
   <!-- PWA：注册自定义 Service Worker，使「安装 / 添加到桌面」可用且支持离线启动 -->
   <script>
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker.register('sw.js').catch(function (err) {
-          // 非 HTTPS / 非 localhost 环境下注册会被拒绝，属预期行为
-          console.warn('[pwa] Service Worker 注册失败：', err);
-        });
+      navigator.serviceWorker.register('sw.js').catch(function (err) {
+        // 非 HTTPS / 非 localhost 环境下注册会被拒绝，属预期行为
+        console.warn('[pwa] Service Worker 注册失败：', err);
       });
     }
   </script>
