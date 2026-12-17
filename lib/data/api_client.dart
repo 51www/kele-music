@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../core/constants.dart';
 import '../core/errors.dart';
 import 'app_config.dart';
@@ -422,6 +423,14 @@ class NcmApi {
   ///   code 500（msg 为 "Cannot read properties of null"），这里统一吞掉
   ///   兜底阶段的异常并返回 null，由播放层转成「暂无可用音源」提示，
   ///   官方音源请求阶段的异常仍按原样向上抛。
+  /// Web 端页面走 HTTPS：接口返回的 http 音源会被浏览器判为混合内容
+  /// 直接拦掉（控制台报 "insecure audio file"），这里统一升级为 https。
+  /// 126 CDN 的 https 直链可用，升级不损失音质。
+  String _secureAudioUrl(String url) {
+    if (!kIsWeb || !url.startsWith('http://')) return url;
+    return url.replaceFirst('http://', 'https://');
+  }
+
   Future<String?> songUrl(int id, {String level = 'standard'}) async {
     // 1) 官方音源（播放地址会过期，必须破缓存拿最新）
     final d = await get('/song/url/v1', {'id': id, 'level': level}, true, true);
@@ -431,7 +440,7 @@ class NcmApi {
         : null;
     final url = first?['url'] as String?;
     final isTrial = first?['freeTrialInfo'] is Map; // 试听片段标记
-    if (url != null && url.isNotEmpty && !isTrial) return url;
+    if (url != null && url.isNotEmpty && !isTrial) return _secureAudioUrl(url);
 
     // 2) 解灰兜底（仅官方源不可用时触发）
     try {
@@ -441,10 +450,12 @@ class NcmApi {
       // 以及 data 为数组的普通网关（复用 /song/url 的 data[] 结构）——
       // 数组形态若仍是试听片段（freeTrialInfo 非空）则视为兜底失败：
       // 播 30 秒又断，比直接提示无音源更糟。
-      if (data is String && data.startsWith('http')) return data;
+      if (data is String && data.startsWith('http')) {
+        return _secureAudioUrl(data);
+      }
       if (data is Map) {
         final u = data['url'] as String?;
-        if (u != null && u.startsWith('http')) return u;
+        if (u != null && u.startsWith('http')) return _secureAudioUrl(u);
       }
       if (data is List &&
           data.isNotEmpty &&
@@ -452,7 +463,7 @@ class NcmApi {
         final item = data.first as Map<String, dynamic>;
         final u = item['url'] as String?;
         if (u != null && u.isNotEmpty && item['freeTrialInfo'] == null) {
-          return u;
+          return _secureAudioUrl(u);
         }
       }
     } on ApiException {

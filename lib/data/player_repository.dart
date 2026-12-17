@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:just_audio/just_audio.dart';
 import '../core/errors.dart';
 import 'models.dart';
@@ -754,11 +754,12 @@ class NcmAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       artist: song.artistName,
       album: song.album.name,
       duration: Duration(milliseconds: song.duration),
-      // 通知/锁屏封面：与 SafeNetworkImage 策略一致——music.126.net 图床优先 http
-      // （Android 部分出口 https 反爬 403），失败场景再由系统端降级。
+      // 通知/锁屏封面：与 SafeNetworkImage 策略一致——music.126.net 图床在
+      // 真机优先 http（Android 部分出口 https 反爬 403），Web 端必须 https
+      // 否则触发混合内容拦截；失败场景再由系统端降级。
       artUri: song.coverUrl.isEmpty
           ? null
-          : Uri.tryParse(song.coverUrl.contains('music.126.net')
+          : Uri.tryParse(!kIsWeb && song.coverUrl.contains('music.126.net')
               ? song.coverUrl.replaceFirst('https://', 'http://')
               : song.coverUrl.replaceFirst('http://', 'https://')),
     ));
