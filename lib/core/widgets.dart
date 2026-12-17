@@ -92,12 +92,14 @@ class _SafeNetworkImageState extends State<SafeNetworkImage> {
     return uri == null ? '' : '${uri.scheme}://${uri.host}';
   }
 
-  /// 把 URL 规整为首选协议：music.126.net 优先 http，其余优先 https。
+  /// 把 URL 规整为首选协议：music.126.net 在真机优先 http，其余优先 https。
+  /// Web 端必须全走 https：HTTPS 页面里加载 http 资源属于混合内容，
+  /// 浏览器会拦请求并在地址栏提示「并非完全安全」。
   static String _normalize(String url) {
     var u = url;
     if (u.startsWith('//')) u = 'https:$u';
     final host = Uri.tryParse(u)?.host ?? '';
-    final preferHttp = host.contains('music.126.net');
+    final preferHttp = !kIsWeb && host.contains('music.126.net');
     if (preferHttp) {
       u = u.replaceFirst('https://', 'http://');
     } else {
@@ -131,6 +133,9 @@ class _SafeNetworkImageState extends State<SafeNetworkImage> {
         'https://$host$path$q',
       ];
     }
+    // Web 端是 HTTPS 页面：http 图链会被浏览器按混合内容拦截并触发安全告警，
+    // 直接剔除，省掉必然失败的首轮尝试。
+    if (kIsWeb) list.removeWhere((u) => u.startsWith('http://'));
     // 已学习到可用节点/协议：提到最前，后续图片直达（首请求即命中）。
     final good = _goodOrigin;
     if (good != null) {
